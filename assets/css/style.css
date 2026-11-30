@@ -21,15 +21,22 @@
 
 /* Nav */
 .nav-link {
-  padding: 0.5rem 0.85rem;
-  border-radius: 0.5rem;
-  font-size: 0.9rem;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  padding: 0 1rem;
+  font-size: 0.95rem;
   font-weight: 500;
   color: #475569;
+  border-bottom: 3px solid transparent; /* Subrayado invisible por defecto */
   transition: all .15s;
 }
-.nav-link:hover { background: #F1F5F9; color: #1E293B; }
-.nav-link.active { color: #DC2626; font-weight: 700; }
+.nav-link:hover { color: #1E293B; }
+.nav-link.active {
+  color: #DC2626;
+  font-weight: 700;
+  border-bottom-color: #DC2626; /* Subrayado rojo de Figma */
+}
 
 .mobile-nav-item {
   flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
