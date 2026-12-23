@@ -37,15 +37,16 @@ const API = (() => {
     // Auth
     login:    (email, password) => request('auth.php?action=login',    { method: 'POST', body: JSON.stringify({ email, password }) }),
     register: (username, email, password) => request('auth.php?action=register', { method: 'POST', body: JSON.stringify({ username, email, password }) }),
-    logout:   () => request('auth.php?action=logout', { method: 'POST' }),
+    logout: async () => {
+      if (supabase) await supabase.auth.signOut();
+      return request('auth.php?action=logout', { method: 'POST' });
+    },
     me:       () => request('auth.php?action=me'),
-    oauthLogin: () => {
-      if (!supabase) {
-        return Promise.resolve({ error: { message: 'El inicio de sesión con Google no está configurado', code: 'AUTH-108' } });
-      }
+    oauthLogin: async () => {
+      if (!supabase) throw new Error('Supabase no está disponible');
       return supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: `${location.origin}${location.pathname}` }
+        options: { redirectTo: `${location.origin}/` }
       });
     },
     oauthSession: () => supabase?.auth.getSession(),

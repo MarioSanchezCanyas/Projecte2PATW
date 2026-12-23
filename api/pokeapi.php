@@ -36,6 +36,8 @@ function map_pokemon_to_cache(array $raw): array {
         'sprite_shiny'   => $raw['sprites']['front_shiny']   ?? null,
         'types'          => $raw['types']     ?? [],
         'abilities'      => $raw['abilities'] ?? [],
+        'height'         => isset($raw['height']) ? (int)$raw['height'] : null,
+        'weight'         => isset($raw['weight']) ? (int)$raw['weight'] : null,
         'base_hp'        => $stats['hp']              ?? 0,
         'base_atk'       => $stats['attack']          ?? 0,
         'base_def'       => $stats['defense']         ?? 0,
@@ -59,7 +61,7 @@ function list_pokemons(int $limit = 20, int $offset = 0): array {
     }
     if (!$ids) return [];
 
-    $fields = 'pokemon_id,name,sprite_default,sprite_shiny,types,abilities,base_hp,base_atk,base_def,base_spa,base_spd,base_spe';
+    $fields = 'pokemon_id,name,sprite_default,sprite_shiny,types,abilities,base_hp,base_atk,base_def,base_spa,base_spd,base_spe,height,weight';
     $cached = Supabase::select('pokemon_cache', [
         'pokemon_id' => 'in.(' . implode(',', $ids) . ')',
         'select'     => $fields,
@@ -68,6 +70,12 @@ function list_pokemons(int $limit = 20, int $offset = 0): array {
     $cachedIds  = array_map(fn($r) => (int)$r['pokemon_id'], $cachedData);
 
     $missing = array_diff($ids, $cachedIds);
+    foreach ($cachedData as $row) {
+        if (!isset($row['height']) || !isset($row['weight'])) {
+            $missing[] = (int)$row['pokemon_id'];
+        }
+    }
+    $missing = array_values(array_unique($missing));
     if ($missing) {
         $rows = [];
         foreach ($missing as $id) {
@@ -94,7 +102,7 @@ function list_pokemons(int $limit = 20, int $offset = 0): array {
 function get_pokemon($idOrName): array {
     if (is_numeric($idOrName)) {
         $cached = Supabase::select('pokemon_cache', ['pokemon_id' => 'eq.' . (int)$idOrName]);
-        if ($cached) return $cached[0];
+        if ($cached && isset($cached[0]['height']) && isset($cached[0]['weight'])) return $cached[0];
     }
 
     $raw = pokeapi_get('pokemon/' . urlencode((string)$idOrName));
