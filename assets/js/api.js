@@ -26,12 +26,18 @@ const API = (() => {
     // Auth
     login:    (email, password) => request('auth.php?action=login',    { method: 'POST', body: JSON.stringify({ email, password }) }),
     register: (username, email, password) => request('auth.php?action=register', { method: 'POST', body: JSON.stringify({ username, email, password }) }),
-    logout:   () => request('auth.php?action=logout', { method: 'POST' }),
+    logout: async () => {
+      if (supabase) await supabase.auth.signOut();
+      return request('auth.php?action=logout', { method: 'POST' });
+    },
     me:       () => request('auth.php?action=me'),
-    oauthLogin: () => supabase?.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: `${location.origin}${location.pathname}` }
-    }),
+    oauthLogin: async () => {
+      if (!supabase) throw new Error('Supabase no está disponible');
+      return supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: `${location.origin}${location.pathname}` }
+      });
+    },
     oauthSession: () => supabase?.auth.getSession(),
     oauthExchange: (accessToken) => request('auth.php?action=oauth_exchange', {
       method: 'POST',
