@@ -11,7 +11,7 @@ try {
     if ($method === 'GET') {
         $rows = Supabase::select('favorites', [
             'user_id' => 'eq.' . $uid,
-            'select'  => 'id,pokemon_id,is_shiny,created_at,pokemon_cache(name,sprite_default,sprite_shiny,types)',
+            'select'  => 'id,pokemon_id,is_shiny,created_at,pokemon_cache(*)',
             'order'   => 'created_at.desc',
         ]);
         respond($rows);
