@@ -35,7 +35,7 @@ const API = (() => {
       if (!supabase) throw new Error('Supabase no está disponible');
       return supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: `${location.origin}${location.pathname}` }
+        options: { redirectTo: `${location.origin}/` }
       });
     },
     oauthSession: () => supabase?.auth.getSession(),
