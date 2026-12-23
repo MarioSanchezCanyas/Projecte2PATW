@@ -7,17 +7,28 @@ const API = (() => {
     : null;
 
   async function request(path, options = {}) {
-    const res = await fetch(BASE + '/' + path, {
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      ...options,
-    });
+    let res;
+    try {
+      res = await fetch(BASE + '/' + path, {
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        ...options,
+      });
+    } catch {
+      const err = new Error('No se pudo conectar con el servidor');
+      err.code = 'API-001';
+      err.status = 0;
+      throw err;
+    }
     const text = await res.text();
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch { data = text; }
     if (!res.ok) {
       const msg = (data && data.error) ? data.error : `Error ${res.status}`;
-      const err = new Error(msg); err.status = res.status; throw err;
+      const err = new Error(msg);
+      err.status = res.status;
+      err.code = (data && data.code) ? data.code : `API-${res.status}`;
+      throw err;
     }
     return data;
   }
@@ -28,10 +39,15 @@ const API = (() => {
     register: (username, email, password) => request('auth.php?action=register', { method: 'POST', body: JSON.stringify({ username, email, password }) }),
     logout:   () => request('auth.php?action=logout', { method: 'POST' }),
     me:       () => request('auth.php?action=me'),
-    oauthLogin: () => supabase?.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: `${location.origin}${location.pathname}` }
-    }),
+    oauthLogin: () => {
+      if (!supabase) {
+        return Promise.resolve({ error: { message: 'El inicio de sesión con Google no está configurado', code: 'AUTH-108' } });
+      }
+      return supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: `${location.origin}${location.pathname}` }
+      });
+    },
     oauthSession: () => supabase?.auth.getSession(),
     oauthExchange: (accessToken) => request('auth.php?action=oauth_exchange', {
       method: 'POST',

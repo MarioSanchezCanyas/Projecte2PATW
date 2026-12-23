@@ -63,6 +63,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   } catch (err) {
     console.warn('OAuth session unavailable:', err);
+    if (location.hash.startsWith('#/login') && err.code) {
+      toast(`[${err.code}] ${err.message || 'No se pudo completar el inicio de sesión con Google'}`, 'error');
+    }
   }
 
   try {
@@ -75,14 +78,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (State.user) await refreshFavorites();
   syncAppShell();
-
-  // Búsqueda global redirige a pokedex
-  document.getElementById('global-search')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      const q = e.target.value.trim();
-      Router.go('pokedex', q ? `q=${encodeURIComponent(q)}` : '');
-    }
-  });
 
   const closeLogoutConfirm = () => {
     document.getElementById('logout-confirm')?.classList.add('hidden');

@@ -1,3 +1,29 @@
+function showAuthError(elementId, code, message) {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  el.textContent = `[${code}] ${message}`;
+  el.classList.remove('hidden');
+}
+
+function clearAuthError(elementId) {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  el.textContent = '';
+  el.classList.add('hidden');
+}
+
+function bindAuthValidation(formId, errorId, fields) {
+  const form = document.getElementById(formId);
+  if (!form) return;
+  Object.entries(fields).forEach(([name, config]) => {
+    const input = form.elements[name];
+    if (!input) return;
+    input.addEventListener('invalid', () => {
+      showAuthError(errorId, config.code, config.message);
+    });
+  });
+}
+
 function renderLogin(app) {
   app.innerHTML = `
     <div class="max-w-md mx-auto py-8 md:py-16">
@@ -12,6 +38,7 @@ function renderLogin(app) {
       </div>
 
       <form id="login-form" class="space-y-4">
+        <div id="login-error" role="alert" class="hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"></div>
         <div>
           <label class="block text-xs font-semibold text-gray-600 mb-1">Correo electrónico</label>
           <input name="email" type="email" required placeholder="entrenador@ejemplo.com"
@@ -49,14 +76,22 @@ function renderLogin(app) {
   document.getElementById('login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    clearAuthError('login-error');
+    const email = String(fd.get('email') || '').trim();
+    const password = String(fd.get('password') || '');
+    if (!email) return showAuthError('login-error', 'AUTH-110', 'Introduce tu correo electrónico');
+    if (!e.target.elements.email.checkValidity()) return showAuthError('login-error', 'AUTH-101', 'El correo electrónico no tiene un formato válido');
+    if (!password) return showAuthError('login-error', 'AUTH-111', 'Introduce tu contraseña');
+    if (password.length < 6) return showAuthError('login-error', 'AUTH-102', 'La contraseña debe tener al menos 6 caracteres');
     try {
-      const result = await API.login(fd.get('email'), fd.get('password'));
+      const result = await API.login(email, password);
       State.user = result.user || { email: fd.get('email') };
       if (typeof refreshFavorites === 'function') await refreshFavorites();
       toast('Sessió iniciada');
       location.hash = '#/pokedex';
       if (typeof syncAppShell === 'function') syncAppShell();
     } catch (err) {
+      showAuthError('login-error', err.code || 'AUTH-500', err.message || 'No se pudo iniciar sesión');
       toast(err.message, 'error');
     }
   });
@@ -71,8 +106,14 @@ function renderLogin(app) {
       const { error } = await API.oauthLogin();
       if (error) throw error;
     } catch (err) {
+      const code = typeof err.code === 'string' && err.code.startsWith('AUTH-') ? err.code : 'AUTH-109';
+      showAuthError('login-error', code, err.message || 'No se pudo iniciar OAuth con Google');
       toast(err.message || 'No se pudo iniciar OAuth con Google', 'error');
     }
+  });
+  bindAuthValidation('login-form', 'login-error', {
+    email: { code: 'AUTH-110', message: 'Introduce un correo electrónico válido' },
+    password: { code: 'AUTH-111', message: 'Introduce una contraseña válida' },
   });
 }
 
@@ -89,6 +130,7 @@ function showRegister() {
         <h1 class="text-3xl font-extrabold mb-2">Crear cuenta</h1>
       </div>
       <form id="reg-form" class="space-y-4">
+        <div id="register-error" role="alert" class="hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"></div>
         <div>
           <label class="block text-xs font-semibold text-gray-600 mb-1">Nombre de entrenador</label>
           <input name="username" required minlength="3"
@@ -117,18 +159,34 @@ function showRegister() {
   document.getElementById('reg-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    clearAuthError('register-error');
+    const username = String(fd.get('username') || '').trim();
+    const email = String(fd.get('email') || '').trim();
+    const password = String(fd.get('password') || '');
+    if (username.length < 3) return showAuthError('register-error', 'AUTH-100', 'El nombre de entrenador debe tener al menos 3 caracteres');
+    if (!email) return showAuthError('register-error', 'AUTH-110', 'Introduce tu correo electrónico');
+    if (!e.target.elements.email.checkValidity()) return showAuthError('register-error', 'AUTH-101', 'El correo electrónico no tiene un formato válido');
+    if (password.length < 6) return showAuthError('register-error', 'AUTH-102', 'La contraseña debe tener al menos 6 caracteres');
     try {
-      await API.register(fd.get('username'), fd.get('email'), fd.get('password'));
-      const result = await API.login(fd.get('email'), fd.get('password'));
-      State.user = result.user || { email: fd.get('email'), username: fd.get('username') };
+      await API.register(username, email, password);
+      const result = await API.login(email, password);
+      State.user = result.user || { email, username };
       if (typeof refreshFavorites === 'function') await refreshFavorites();
       location.hash = '#/pokedex';
       if (typeof syncAppShell === 'function') syncAppShell();
-    } catch (err) { toast(err.message, 'error'); }
+    } catch (err) {
+      showAuthError('register-error', err.code || 'AUTH-500', err.message || 'No se pudo crear la cuenta');
+      toast(err.message, 'error');
+    }
   });
 
   document.getElementById('back-login').addEventListener('click', (e) => {
     e.preventDefault();
     location.hash = '#/login';
+  });
+  bindAuthValidation('reg-form', 'register-error', {
+    username: { code: 'AUTH-100', message: 'El nombre de entrenador debe tener al menos 3 caracteres' },
+    email: { code: 'AUTH-110', message: 'Introduce un correo electrónico válido' },
+    password: { code: 'AUTH-111', message: 'Introduce una contraseña válida' },
   });
 }

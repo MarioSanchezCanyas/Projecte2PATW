@@ -1,6 +1,12 @@
 <?php
 require_once __DIR__ . '/db.php';
 
+class AuthException extends Exception {
+    public function __construct(string $message, public string $errorCode, int $status = 400) {
+        parent::__construct($message, $status);
+    }
+}
+
 $action = $_GET['action'] ?? '';
 $method = $_SERVER['REQUEST_METHOD'];
 
@@ -8,7 +14,7 @@ try {
     if ($action === 'oauth_exchange' && $method === 'POST') {
         $b = json_body();
         $accessToken = trim((string)($b['access_token'] ?? ''));
-        if (!$accessToken) throw new Exception('Token OAuth no proporcionado', 401);
+        if (!$accessToken) throw new AuthException('Token OAuth no proporcionado', 'AUTH-001', 401);
 
         $cfg = $GLOBALS['PM_CFG'];
         $ch = curl_init(rtrim($cfg['supabase_url'], '/') . '/auth/v1/user');
@@ -22,12 +28,12 @@ try {
         $response = curl_exec($ch);
         $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
-        if ($status !== 200) throw new Exception('No se pudo validar la sesión OAuth', 401);
+        if ($status !== 200) throw new AuthException('No se pudo validar la sesión OAuth', 'AUTH-002', 401);
 
         $authUser = json_decode((string)$response, true);
         $authId = $authUser['id'] ?? null;
         $email = trim((string)($authUser['email'] ?? ''));
-        if (!$authId || !$email) throw new Exception('La cuenta OAuth no contiene identidad válida', 401);
+        if (!$authId || !$email) throw new AuthException('La cuenta OAuth no contiene identidad válida', 'AUTH-003', 401);
 
         $rows = Supabase::select('users', [
             'id' => 'eq.' . $authId,
@@ -67,15 +73,15 @@ try {
         $email    = trim($b['email']    ?? '');
         $password = (string)($b['password'] ?? '');
 
-        if (strlen($username) < 3)  throw new Exception('Nom massa curt');
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new Exception('Email invàlid');
-        if (strlen($password) < 6)  throw new Exception('Contrasenya massa curta');
+        if (strlen($username) < 3) throw new AuthException('Nom massa curt', 'AUTH-100');
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new AuthException('Email invàlid', 'AUTH-101');
+        if (strlen($password) < 6) throw new AuthException('Contrasenya massa curta', 'AUTH-102');
 
         $existing = Supabase::select('users', [
             'or' => "(username.eq.{$username},email.eq.{$email})",
             'select' => 'id',
         ]);
-        if ($existing) throw new Exception('Usuari o email ja registrat');
+        if ($existing) throw new AuthException('Usuari o email ja registrat', 'AUTH-103', 409);
 
         $rows = Supabase::insert('users', [[
             'username'      => $username,
@@ -95,7 +101,7 @@ try {
             'select' => 'id,username,email,password_hash',
         ]);
         if (!$rows || !password_verify($password, $rows[0]['password_hash'])) {
-            throw new Exception('Credencials incorrectes', 401);
+            throw new AuthException('Credencials incorrectes', 'AUTH-104', 401);
         }
         $_SESSION['user_id']   = $rows[0]['id'];
         $_SESSION['username']  = $rows[0]['username'];
@@ -110,15 +116,16 @@ try {
     }
 
     if ($action === 'me') {
-        if (empty($_SESSION['user_id'])) respond(['error' => 'No autenticado'], 401);
+        if (empty($_SESSION['user_id'])) respond(['error' => 'No autenticado', 'code' => 'AUTH-105'], 401);
         respond([
             'id'       => $_SESSION['user_id'],
             'username' => $_SESSION['username'] ?? '',
         ]);
     }
 
-    respond(['error' => 'Acció desconeguda'], 400);
+    respond(['error' => 'Acció desconeguda', 'code' => 'AUTH-106'], 400);
 } catch (Throwable $e) {
     $status = $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 500;
-    respond(['error' => $e->getMessage()], $status);
+    $code = $e instanceof AuthException ? $e->errorCode : 'AUTH-500';
+    respond(['error' => $e->getMessage(), 'code' => $code], $status);
 }
