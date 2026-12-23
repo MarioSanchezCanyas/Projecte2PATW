@@ -151,12 +151,12 @@ async function renderPokedex(app, query) {
       </div>
     </section>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div class="lg:col-span-2">
+    <div id="pokedex-layout" class="grid grid-cols-1 gap-6">
+      <div id="pokedex-main">
         <div id="pokemon-grid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3"></div>
         <div id="pager" class="flex items-center justify-center gap-2 mt-6"></div>
       </div>
-      <aside id="detail-panel" class="hidden lg:block">
+      <aside id="detail-panel" class="hidden">
         <div class="bg-white rounded-2xl p-6 border border-gray-100 sticky top-24 text-center text-gray-400">
           <i class="fa-solid fa-hand-pointer text-2xl mb-2"></i>
           <p class="text-sm">Selecciona un Pokémon para ver sus estadísticas base</p>
@@ -345,6 +345,9 @@ async function showDetail(id) {
   try {
     const p = await API.getPokemon(id);
     PokedexState.selected = p;
+    document.getElementById('pokedex-layout').classList.add('lg:grid-cols-3');
+    document.getElementById('pokedex-main').classList.add('lg:col-span-2');
+    panel.classList.remove('hidden');
     renderGrid();
 
     const statLabels = {
