@@ -239,7 +239,9 @@ async function showDetail(id) {
           ${renderTypeBadges(p.types, true)}
         </div>
         <div class="flex justify-center gap-2 mt-3 text-[11px] text-gray-500">
-          <span>Altura: 1,7 m</span><span>·</span><span>Peso: 90,5 kg</span>
+          <span>Altura: ${p.height == null ? '—' : `${(Number(p.height) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m`}</span>
+          <span>·</span>
+          <span>Peso: ${p.weight == null ? '—' : `${(Number(p.weight) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`}</span>
         </div>
 
         <p class="text-xs font-bold text-gray-500 tracking-widest mt-6 mb-3">ESTADÍSTICAS BASE</p>
