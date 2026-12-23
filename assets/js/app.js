@@ -14,6 +14,23 @@ function toast(msg, type = 'success') {
   toast._t = setTimeout(() => el.classList.add('hidden'), 2800);
 }
 
+function syncAppShell() {
+  const onLogin = location.hash.startsWith('#/login');
+  const authenticated = Boolean(State.user);
+  const showShell = !onLogin && authenticated;
+  document.getElementById('topbar')?.classList.toggle('hidden', !showShell);
+  document.getElementById('mobile-nav')?.classList.toggle('hidden', !showShell);
+
+  if (State.user) {
+    const name = State.user.username || State.user.email || 'PM';
+    const initials = String(name).split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+    const initialsEl = document.getElementById('user-initials');
+    if (initialsEl) initialsEl.textContent = initials || 'PM';
+  }
+}
+
+window.syncAppShell = syncAppShell;
+
 async function refreshFavorites() {
   try {
     const favs = await API.listFavorites();
@@ -46,6 +63,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   if (State.user) await refreshFavorites();
+  syncAppShell();
 
   // Búsqueda global redirige a pokedex
   document.getElementById('global-search')?.addEventListener('keydown', (e) => {
@@ -55,14 +73,27 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Logout
-  document.getElementById('user-menu')?.addEventListener('click', async () => {
-    if (!confirm('Tancar sessió?')) return;
+  const closeLogoutConfirm = () => {
+    document.getElementById('logout-confirm')?.classList.add('hidden');
+    document.getElementById('user-menu')?.setAttribute('aria-expanded', 'false');
+  };
+
+  document.getElementById('user-menu')?.addEventListener('click', () => {
+    const confirmPanel = document.getElementById('logout-confirm');
+    const willOpen = confirmPanel?.classList.contains('hidden');
+    confirmPanel?.classList.toggle('hidden', !willOpen);
+    document.getElementById('user-menu')?.setAttribute('aria-expanded', String(Boolean(willOpen)));
+  });
+
+  document.getElementById('logout-cancel')?.addEventListener('click', closeLogoutConfirm);
+  document.getElementById('logout-confirm-button')?.addEventListener('click', async () => {
     try { await API.logout(); } catch {}
     State.user = null;
+    closeLogoutConfirm();
     location.hash = '#/login';
-    location.reload();
   });
 
   Router.start();
 });
+
+window.addEventListener('hashchange', syncAppShell);

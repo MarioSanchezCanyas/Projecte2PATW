@@ -56,10 +56,12 @@ function renderLogin(app) {
     e.preventDefault();
     const fd = new FormData(e.target);
     try {
-      await API.login(fd.get('email'), fd.get('password'));
+      const result = await API.login(fd.get('email'), fd.get('password'));
+      State.user = result.user || { email: fd.get('email') };
+      if (typeof refreshFavorites === 'function') await refreshFavorites();
       toast('Sessió iniciada');
       location.hash = '#/pokedex';
-      location.reload();
+      if (typeof syncAppShell === 'function') syncAppShell();
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -114,9 +116,11 @@ function showRegister() {
     const fd = new FormData(e.target);
     try {
       await API.register(fd.get('username'), fd.get('email'), fd.get('password'));
-      await API.login(fd.get('email'), fd.get('password'));
+      const result = await API.login(fd.get('email'), fd.get('password'));
+      State.user = result.user || { email: fd.get('email'), username: fd.get('username') };
+      if (typeof refreshFavorites === 'function') await refreshFavorites();
       location.hash = '#/pokedex';
-      location.reload();
+      if (typeof syncAppShell === 'function') syncAppShell();
     } catch (err) { toast(err.message, 'error'); }
   });
 

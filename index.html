@@ -29,7 +29,7 @@
   
   <!-- HEADER (desktop) -->
     <!-- HEADER (desktop) -->
-  <header id="topbar" class="md:flex sticky top-0 z-40 bg-white border-b border-gray-200 h-[72px] items-center px-8 gap-8">
+  <header id="topbar" class="hidden md:flex sticky top-0 z-40 bg-white border-b border-gray-200 h-[72px] items-center px-8 gap-8">
     <!-- Logo -->
     <a href="#/pokedex" class="flex items-center gap-2 shrink-0">
       <!-- AQUÍ USAMOS TU IMAGEN -->
@@ -60,9 +60,26 @@
     </nav>
 
     <!-- Perfil -->
-    <button id="user-menu" class="ml-4 w-10 h-10 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center hover:opacity-90 transition shadow-sm">
-      <span id="user-initials" class="text-sm tracking-wider">PM</span>
-    </button>
+    <div class="relative ml-4">
+      <button id="user-menu" type="button" aria-expanded="false" aria-controls="logout-confirm"
+              class="w-10 h-10 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center hover:opacity-90 transition shadow-sm">
+        <span id="user-initials" class="text-sm tracking-wider">PM</span>
+      </button>
+      <div id="logout-confirm"
+           class="hidden absolute right-0 mt-3 w-72 rounded-xl border border-gray-200 bg-white p-4 shadow-xl"
+           role="dialog" aria-label="Confirmar cierre de sesión">
+        <p class="text-sm font-semibold text-navy">¿Quieres cerrar sesión?</p>
+        <p class="mt-1 text-xs text-gray-500">Podrás volver a entrar en cualquier momento.</p>
+        <div class="mt-4 flex justify-end gap-2">
+          <button id="logout-cancel" type="button" class="rounded-lg px-3 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-100">
+            Cancelar
+          </button>
+          <button id="logout-confirm-button" type="button" class="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white hover:bg-primary-dark">
+            Cerrar sesión
+          </button>
+        </div>
+      </div>
+    </div>
   </header>
 
 
@@ -70,7 +87,7 @@
   <main id="app" class="max-w-7xl mx-auto px-4 md:px-6 py-6 pb-24 md:pb-10"></main>
 
   <!-- BOTTOM NAV (mobile) -->
-  <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-gray-200 flex">
+  <nav id="mobile-nav" class="hidden md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-gray-200 flex">
     <a href="#/pokedex"   data-nav="pokedex"   class="mobile-nav-item">
       <i class="fa-solid fa-book"></i><span>Pokédex</span>
     </a>
