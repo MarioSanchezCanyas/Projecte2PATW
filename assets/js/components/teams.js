@@ -1,5 +1,37 @@
 // assets/js/components/teams.js
 
+// ---------------------------------------------
+// UTILIDAD: Modal de confirmación personalizado
+// ---------------------------------------------
+function showConfirm(title, message) {
+  return new Promise((resolve) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'fixed inset-0 bg-black/40 z-[60] flex items-center justify-center p-4 backdrop-blur-sm';
+    wrap.innerHTML = `
+      <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl transform transition-all">
+        <div class="flex items-center gap-3 mb-3 text-red-600">
+          <div class="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+          </div>
+          <h3 class="text-lg font-extrabold text-navy">${title}</h3>
+        </div>
+        <p class="text-gray-500 text-sm mb-6">${message}</p>
+        <div class="flex gap-2 justify-end">
+          <button id="btn-cancel" class="px-4 py-2 rounded-lg border border-gray-200 text-gray-600 font-semibold text-sm hover:bg-gray-50 transition">Cancelar</button>
+          <button id="btn-confirm" class="px-4 py-2 rounded-lg bg-primary hover:bg-primary-dark text-white font-semibold text-sm transition">Sí, continuar</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+
+    wrap.querySelector('#btn-cancel').onclick = () => { wrap.remove(); resolve(false); };
+    wrap.querySelector('#btn-confirm').onclick = () => { wrap.remove(); resolve(true); };
+  });
+}
+
+// ---------------------------------------------
+// VISTA PRINCIPAL DE EQUIPOS
+// ---------------------------------------------
 async function renderTeams(app) {
   app.innerHTML = `
     <section class="mb-6 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
@@ -52,13 +84,12 @@ async function loadTeams(app) {
       el.addEventListener('click', () => openTeamDetail(el.dataset.teamEdit));
     });
     
-    // Escuchar clicks en los slots vacíos de la vista principal
     grid.querySelectorAll('.slot-empty').forEach(el => {
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         const teamId = el.dataset.teamId;
         const slot = el.dataset.slot;
-        pickPokemonForTeam(teamId, slot);
+        pickPokemonForTeam(teamId, slot, () => loadTeams(app));
       });
     });
 
@@ -157,9 +188,7 @@ async function openTeamDetail(teamId) {
   location.hash = '#/team?id=' + teamId;
 }
 
-Router.register('team', async (app, query) => {
-  const teamId = query.get('id');
-  if (!teamId) return Router.go('teams');
+async function renderTeamDetail(app, teamId) {
   app.innerHTML = '<div class="text-center py-10 text-gray-400">Cargando equipo…</div>';
 
   try {
@@ -172,7 +201,7 @@ Router.register('team', async (app, query) => {
           <p class="text-gray-500 text-sm">${(team.members||[]).length}/${team.max_size} Pokémon</p>
         </div>
         <div class="flex gap-2">
-          <button id="delete-team" class="px-3 py-2 rounded-lg border border-red-200 text-red-600 text-sm font-semibold hover:bg-red-50">Eliminar</button>
+          <button id="delete-team" class="px-3 py-2 rounded-lg border border-red-200 text-red-600 text-sm font-semibold hover:bg-red-50 transition-colors">Eliminar equipo</button>
         </div>
       </section>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="team-members"></div>
@@ -186,7 +215,6 @@ Router.register('team', async (app, query) => {
     
     membersEl.innerHTML = slots.map((m, idx) => {
       if (!m) {
-        // SOLUCIÓN 1: Hacemos que todo el bloque div sea clicable y tenga el cursor pointer
         return `<div data-add-slot="${idx+1}" class="cursor-pointer bg-white rounded-2xl p-5 border-2 border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-400 min-h-[140px] hover:bg-gray-50 hover:border-primary/50 transition-colors">
           <div class="slot mb-2"><i class="fa-solid fa-plus"></i></div>
           <p class="text-sm">Slot ${idx+1} vacío</p>
@@ -196,54 +224,80 @@ Router.register('team', async (app, query) => {
       const p = m.pokemon_cache || {};
       const stats = m.final_stats || {};
       return `
-        <div class="bg-white rounded-2xl p-4 border border-gray-100">
+        <div class="bg-white rounded-2xl p-4 border border-gray-100 relative group">
           <div class="flex items-center gap-3">
             <img src="${m.is_shiny ? (p.sprite_shiny||p.sprite_default) : p.sprite_default}" class="w-14 h-14 object-contain" />
             <div class="flex-1 min-w-0">
               <p class="font-bold capitalize truncate">${p.name}</p>
               <div class="flex flex-wrap gap-1 mt-1">${renderTypeBadges(p.types)}</div>
             </div>
-            <button data-remove-member="${m.id}" class="text-red-500 hover:bg-red-50 p-2 rounded-lg"><i class="fa-solid fa-trash text-xs"></i></button>
+            <button data-remove-member="${m.id}" class="text-red-400 hover:text-red-600 hover:bg-red-50 p-2 rounded-lg transition-colors" title="Quitar Pokémon">
+              <i class="fa-solid fa-trash text-sm"></i>
+            </button>
           </div>
           <div class="grid grid-cols-3 gap-2 mt-3 text-center text-[11px]">
-            <div><p class="text-gray-400">HP</p><p class="font-bold">${stats.hp ?? '-'}</p></div>
-            <div><p class="text-gray-400">Atk</p><p class="font-bold">${stats.atk ?? '-'}</p></div>
-            <div><p class="text-gray-400">Def</p><p class="font-bold">${stats.def ?? '-'}</p></div>
-            <div><p class="text-gray-400">SpA</p><p class="font-bold">${stats.spa ?? '-'}</p></div>
-            <div><p class="text-gray-400">SpD</p><p class="font-bold">${stats.spd ?? '-'}</p></div>
-            <div><p class="text-gray-400">Spe</p><p class="font-bold">${stats.spe ?? '-'}</p></div>
+            <div><p class="text-gray-400">HP</p><p class="font-bold text-navy">${stats.hp ?? '-'}</p></div>
+            <div><p class="text-gray-400">Atk</p><p class="font-bold text-navy">${stats.atk ?? '-'}</p></div>
+            <div><p class="text-gray-400">Def</p><p class="font-bold text-navy">${stats.def ?? '-'}</p></div>
+            <div><p class="text-gray-400">SpA</p><p class="font-bold text-navy">${stats.spa ?? '-'}</p></div>
+            <div><p class="text-gray-400">SpD</p><p class="font-bold text-navy">${stats.spd ?? '-'}</p></div>
+            <div><p class="text-gray-400">Spe</p><p class="font-bold text-navy">${stats.spe ?? '-'}</p></div>
           </div>
         </div>
       `;
     }).join('');
 
+    // --- CONFIRMACIÓN PARA BORRAR EQUIPO ---
     document.getElementById('delete-team').addEventListener('click', async () => {
-      if (!confirm('¿Eliminar el equipo?')) return;
+      const confirmed = await showConfirm(
+        'Eliminar equipo', 
+        `¿Estás seguro de que quieres eliminar el equipo "${escapeHtml(team.name)}"? Esta acción no se puede deshacer.`
+      );
+      if (!confirmed) return;
+      
       try {
         await API.deleteTeam(teamId);
+        toast('Equipo eliminado');
         Router.go('teams');
       } catch (err) { toast(err.message, 'error'); }
     });
 
+    // --- CONFIRMACIÓN PARA BORRAR POKÉMON ---
     membersEl.querySelectorAll('[data-remove-member]').forEach(b => {
       b.addEventListener('click', async (e) => {
         e.stopPropagation();
-        if (!confirm('¿Quitar este Pokémon del equipo?')) return;
-        try { await API.removeMember(b.dataset.removeMember); Router.go('team', 'id=' + teamId); }
+        const confirmed = await showConfirm(
+          'Quitar Pokémon', 
+          '¿Estás seguro de que quieres quitar este Pokémon del equipo?'
+        );
+        if (!confirmed) return;
+
+        try { 
+          await API.removeMember(b.dataset.removeMember); 
+          toast('Pokémon eliminado del equipo');
+          await renderTeamDetail(app, teamId);
+        }
         catch (err) { toast(err.message, 'error'); }
       });
     });
     
-    // Escuchar el clic en todo el contenedor del slot
+    // Añadir Pokémon
     membersEl.querySelectorAll('[data-add-slot]').forEach(el => {
-      el.addEventListener('click', () => pickPokemonForTeam(teamId, Number(el.dataset.addSlot)));
+      el.addEventListener('click', () => pickPokemonForTeam(teamId, Number(el.dataset.addSlot), () => renderTeamDetail(app, teamId)));
     });
   } catch (err) {
     app.innerHTML = `<div class="text-red-500 text-center py-10">${err.message}</div>`;
   }
+}
+
+Router.register('team', async (app, query) => {
+  const teamId = query.get('id');
+  if (!teamId) return Router.go('teams');
+  await renderTeamDetail(app, teamId);
 });
 
-async function pickPokemonForTeam(teamId, slot) {
+// Modificado para aceptar un callback (onSaveCallback) que se ejecuta al guardar
+async function pickPokemonForTeam(teamId, slot, onSaveCallback) {
   const wrap = document.createElement('div');
   wrap.className = 'fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4';
   wrap.innerHTML = `
@@ -272,7 +326,7 @@ async function pickPokemonForTeam(teamId, slot) {
       results.querySelectorAll('[data-pick]').forEach(b => {
         b.onclick = () => {
           wrap.remove();
-          openConfigMemberModal(teamId, Number(b.dataset.pick), slot);
+          openConfigMemberModal(teamId, Number(b.dataset.pick), slot, onSaveCallback);
         };
       });
     } catch (err) { results.innerHTML = `<div class="col-span-3 text-red-500 text-sm">${err.message}</div>`; }
@@ -281,21 +335,15 @@ async function pickPokemonForTeam(teamId, slot) {
 }
 
 // ---------------------------------------------
-// CONFIGURACIÓN COMPETITIVA (CON NATURALEZAS MEJORADAS)
+// CONFIGURACIÓN COMPETITIVA
 // ---------------------------------------------
-async function openConfigMemberModal(teamId, pokemonId, slot) {
+async function openConfigMemberModal(teamId, pokemonId, slot, onSaveCallback) {
   const [natures, items, pokemon] = await Promise.all([
     API.natures(), API.items(), API.getPokemon(pokemonId)
   ]).catch(() => [[],[],null]);
 
-  // SOLUCIÓN 2: Mapear los nombres técnicos a abreviaturas para mostrarlos en el desplegable
   const statShortNames = {
-    'hp': 'HP',
-    'attack': 'ATK',
-    'defense': 'DEF',
-    'special-attack': 'SPA',
-    'special-defense': 'SPD',
-    'speed': 'SPE'
+    'hp': 'HP', 'attack': 'ATK', 'defense': 'DEF', 'special-attack': 'SPA', 'special-defense': 'SPD', 'speed': 'SPE'
   };
 
   const formattedNatures = natures.map(n => {
@@ -356,8 +404,8 @@ async function openConfigMemberModal(teamId, pokemonId, slot) {
         </div>
 
         <div class="flex gap-2 pt-2">
-          <button type="button" data-cancel class="flex-1 px-4 py-2.5 rounded-lg border border-gray-200 font-semibold text-sm">Cancelar</button>
-          <button class="flex-1 bg-primary hover:bg-primary-dark text-white font-semibold py-2.5 rounded-lg text-sm">Guardar Pokémon</button>
+          <button type="button" data-cancel class="flex-1 px-4 py-2.5 rounded-lg border border-gray-200 font-semibold text-sm hover:bg-gray-50 transition-colors">Cancelar</button>
+          <button class="flex-1 bg-primary hover:bg-primary-dark text-white font-semibold py-2.5 rounded-lg text-sm transition-colors">Guardar Pokémon</button>
         </div>
       </form>
     </div>
@@ -365,13 +413,12 @@ async function openConfigMemberModal(teamId, pokemonId, slot) {
   document.body.appendChild(wrap);
   wrap.querySelector('[data-cancel]').onclick = () => wrap.remove();
 
-  // --- VALIDACIÓN DE EVs ---
   const evInputs = wrap.querySelectorAll('.ev-input');
+  const ivInputs = wrap.querySelectorAll('input[name^="iv_"]');
   const totalDisplay = wrap.querySelector('#ev-total-display');
 
   function updateEvTotal(changedInput = null) {
     let total = 0;
-    
     evInputs.forEach(input => {
       let val = parseInt(input.value) || 0;
       if (val < 0) val = 0;
@@ -382,7 +429,7 @@ async function openConfigMemberModal(teamId, pokemonId, slot) {
       total += val;
     });
 
-    if (total > 510) {
+    if (total > 510 && changedInput) {
       const excess = total - 510;
       let currentVal = parseInt(changedInput.value) || 0;
       let newVal = Math.max(0, currentVal - excess);
@@ -393,38 +440,44 @@ async function openConfigMemberModal(teamId, pokemonId, slot) {
     }
 
     totalDisplay.textContent = `Total EVs: ${total} / 510`;
-    if (total === 510) {
-      totalDisplay.classList.replace('text-primary', 'text-green-600');
-    } else {
-      totalDisplay.classList.replace('text-green-600', 'text-primary');
-    }
+    if (total === 510) totalDisplay.classList.replace('text-primary', 'text-green-600');
+    else totalDisplay.classList.replace('text-green-600', 'text-primary');
   }
 
-  evInputs.forEach(input => {
-    input.addEventListener('input', () => updateEvTotal(input));
-    input.addEventListener('keydown', (e) => {
-      if (e.key === '-' || e.key === 'e') e.preventDefault();
+  function setupInput(input, max, isEv = false) {
+    input.addEventListener('focus', function() {
+      if (this.value === '0' || this.value === '00') this.value = '';
+      this.select();
     });
-  });
-
-  wrap.querySelectorAll('input[name^="iv_"]').forEach(input => {
-    input.addEventListener('input', () => {
-      let val = parseInt(input.value) || 0;
-      if (val < 0) input.value = 0;
-      if (val > 31) input.value = 31;
+    input.addEventListener('blur', function() {
+      if (this.value === '' || isNaN(parseInt(this.value))) this.value = '0';
+      if (isEv) updateEvTotal(this);
     });
-  });
+    input.addEventListener('input', function() {
+      if (this.value === '') {
+        if (isEv) updateEvTotal(this);
+        return;
+      }
+      let val = parseInt(this.value) || 0;
+      if (val < 0) this.value = '0';
+      if (val > max) this.value = max;
+      if (isEv) updateEvTotal(this);
+    });
+    input.addEventListener('keydown', function(e) {
+      if (['-', 'e', 'E', '+', '.'].includes(e.key)) e.preventDefault();
+    });
+  }
 
-  // --- ENVÍO ---
+  evInputs.forEach(input => setupInput(input, 252, true));
+  ivInputs.forEach(input => setupInput(input, 31, false));
+
   wrap.querySelector('#cfg-form').onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
     
     let totalEv = 0;
     evInputs.forEach(i => totalEv += parseInt(i.value) || 0);
-    if (totalEv > 510) {
-      return toast('La suma total de EVs no puede superar 510', 'error');
-    }
+    if (totalEv > 510) return toast('La suma total de EVs no puede superar 510', 'error');
 
     const payload = { team_id: teamId, pokemon_id: pokemonId, slot, level: 50 };
     for (const [k, v] of fd.entries()) {
@@ -434,10 +487,14 @@ async function openConfigMemberModal(teamId, pokemonId, slot) {
     try {
       await API.addMember(payload);
       wrap.remove();
-      if (location.hash.includes('#/team')) {
-        Router.go('team', 'id=' + teamId);
+      toast('Pokémon añadido al equipo');
+      
+      if (onSaveCallback) {
+        onSaveCallback();
+      } else if (location.hash.includes('#/team')) {
+        await renderTeamDetail(document.getElementById('app'), teamId);
       } else {
-        Router.go('teams');
+        await loadTeams(document.getElementById('app'));
       }
     } catch (err) { toast(err.message, 'error'); }
   };
@@ -475,7 +532,8 @@ window.openAddPokemonToTeam = async function(pokemonId) {
         let freeSlot = 0;
         for (let i = 1; i <= team.max_size; i++) if (!used.has(i)) { freeSlot = i; break; }
         if (!freeSlot) return toast(`Equipo lleno (${team.max_size})`, 'error');
-        openConfigMemberModal(team.id, pokemonId, freeSlot);
+        
+        openConfigMemberModal(team.id, pokemonId, freeSlot, null);
       };
     });
   } catch (err) { toast(err.message, 'error'); }
