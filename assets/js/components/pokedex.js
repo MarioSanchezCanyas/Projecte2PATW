@@ -1,7 +1,7 @@
 const PokedexState = {
   items: [],
   offset: 0,
-  limit: 8,
+  limit: 10,
   selected: null,
   filterType: null,
   search: '',
@@ -31,23 +31,7 @@ async function renderPokedex(app, query) {
   PokedexState.selected = null;
 
   app.innerHTML = `
-    <section class="mb-6 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-      <div>
-        <p class="text-primary text-xs font-bold tracking-widest mb-1">EXPLORA Y DESCUBRE</p>
-        <h1 class="text-2xl md:text-3xl font-extrabold">Pokédex Nacional</h1>
-        <p class="text-gray-500 text-sm mt-1">Encuentra Pokémon y consulta toda su información competitiva.</p>
-      </div>
-      <div class="bg-white rounded-xl px-4 py-3 border border-gray-100 w-full md:w-64">
-        <div class="flex items-baseline justify-between mb-1">
-          <span class="font-extrabold text-lg">1.025</span>
-          <span class="text-[11px] text-gray-400">Pokémon registrados</span>
-        </div>
-        <div class="stat-bar"><div style="width:38%"></div></div>
-      </div>
-    </section>
-
-    <section class="mb-4 flex items-center gap-2 overflow-x-auto pb-1">
-      <span class="text-xs text-gray-500 font-medium whitespace-nowrap">Filtrar por tipo</span>
+    <section class="mb-4 flex items-center gap-2 overflow-x-auto pb-1" aria-label="Filtrar Pokémon por tipo">
       <div id="filter-chips" class="flex gap-2">
         ${TYPE_FILTERS.map(f => `
           <button data-type="${f}" class="filter-chip whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold border transition
@@ -56,17 +40,17 @@ async function renderPokedex(app, query) {
           </button>
         `).join('')}
       </div>
-      <button id="clear-filters" class="ml-auto text-primary text-xs font-semibold whitespace-nowrap">Limpiar filtros</button>
+      <button id="clear-filters" class="ml-auto text-primary text-xs font-semibold whitespace-nowrap px-2">Limpiar</button>
     </section>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div class="lg:col-span-2">
-        <div id="pokemon-grid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3"></div>
+    <div class="pokedex-layout">
+      <div class="min-w-0">
+        <div id="pokemon-grid" class="pokemon-grid"></div>
         <div id="pager" class="flex items-center justify-center gap-2 mt-6"></div>
       </div>
-      <aside id="detail-panel" class="hidden lg:block">
-        <div class="bg-white rounded-2xl p-6 border border-gray-100 sticky top-24 text-center text-gray-400">
-          <i class="fa-solid fa-hand-pointer text-2xl mb-2"></i>
+      <aside id="detail-panel" class="detail-panel">
+        <div class="bg-white rounded-lg p-5 border border-gray-200 text-center text-gray-400">
+          <i class="fa-solid fa-hand-pointer text-xl mb-2"></i>
           <p class="text-sm">Selecciona un Pokémon para ver sus estadísticas base</p>
         </div>
       </aside>
@@ -126,6 +110,10 @@ async function loadPokemons() {
     PokedexState.items = filtered;
     renderGrid();
     renderPager(res.length === PokedexState.limit);
+
+    if (!PokedexState.selected && PokedexState.items.length) {
+      showDetail(PokedexState.items[0].pokemon_id);
+    }
   } catch (err) {
     grid.innerHTML = `<div class="col-span-full text-red-500 text-center py-6">${err.message}</div>`;
   }
@@ -187,25 +175,49 @@ function renderGrid() {
 function renderPager(hasMore) {
   const pager = document.getElementById('pager');
   const page = Math.floor(PokedexState.offset / PokedexState.limit) + 1;
+  const totalPages = Math.ceil(1025 / PokedexState.limit);
+  const start = Math.max(1, Math.min(page - 2, totalPages - 4));
+  const end = Math.min(totalPages, start + 4);
+  const visiblePages = [];
+
+  if (start > 1) visiblePages.push(1, '...');
+  for (let value = start; value <= end; value++) visiblePages.push(value);
+  if (end < totalPages) visiblePages.push('...', totalPages);
+
   pager.innerHTML = `
     <button ${PokedexState.offset === 0 ? 'disabled' : ''}
-            class="px-3 py-1.5 rounded-lg border border-gray-200 text-sm disabled:opacity-40 hover:bg-gray-50">
+            class="pager-btn" aria-label="Página anterior">
       <i class="fa-solid fa-chevron-left"></i>
     </button>
-    <span class="text-sm text-gray-500 px-3">Página ${page}</span>
+    ${visiblePages.map(value => value === '...'
+      ? '<span class="text-sm text-gray-400 px-1">…</span>'
+      : `<button class="pager-number ${value === page ? 'active' : ''}" data-page="${value}">${value}</button>`
+    ).join('')}
     <button ${hasMore ? '' : 'disabled'}
-            class="px-3 py-1.5 rounded-lg border border-gray-200 text-sm disabled:opacity-40 hover:bg-gray-50">
+            class="pager-btn" aria-label="Página siguiente">
       <i class="fa-solid fa-chevron-right"></i>
     </button>
   `;
-  const [prev, next] = pager.querySelectorAll('button');
+  const [prev, next] = pager.querySelectorAll('.pager-btn');
   prev.addEventListener('click', () => {
     PokedexState.offset = Math.max(0, PokedexState.offset - PokedexState.limit);
+    PokedexState.selected = null;
     loadPokemons();
   });
   next.addEventListener('click', () => {
-    PokedexState.offset += PokedexState.limit;
+    const lastOffset = (Math.ceil(1025 / PokedexState.limit) - 1) * PokedexState.limit;
+    PokedexState.offset = Math.min(lastOffset, PokedexState.offset + PokedexState.limit);
+    PokedexState.selected = null;
     loadPokemons();
+  });
+
+  pager.querySelectorAll('[data-page]').forEach(button => {
+    button.addEventListener('click', () => {
+      const targetPage = Number(button.dataset.page);
+      PokedexState.offset = (targetPage - 1) * PokedexState.limit;
+      PokedexState.selected = null;
+      loadPokemons();
+    });
   });
 }
 
@@ -217,29 +229,38 @@ async function showDetail(id) {
     renderGrid();
 
     const statLabels = {
-      base_hp:['HP','hp'], base_atk:['Ataque','atk'], base_def:['Defensa','def'],
+      base_hp:['PS','hp'], base_atk:['Ataque','atk'], base_def:['Defensa','def'],
       base_spa:['At. Esp.','spa'], base_spd:['Def. Esp.','spd'], base_spe:['Velocidad','spe']
     };
     const maxStat = 180;
     const isFav = State.favorites.has(p.pokemon_id);
 
     panel.innerHTML = `
-      <div class="bg-white rounded-2xl p-6 border border-gray-100 sticky top-24">
-        <div class="flex justify-end mb-2">
+      <div class="bg-white rounded-lg p-5 border border-gray-200 sticky top-24">
+        <div class="flex justify-end gap-2 mb-1">
+          <button type="button" id="detail-close" class="text-gray-300 hover:text-gray-600 px-1" aria-label="Cerrar detalle">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
           <button class="fav-btn ${isFav ? 'active' : ''}" id="detail-fav">
             <i class="fa-${isFav ? 'solid' : 'regular'} fa-heart"></i>
           </button>
         </div>
         <div class="text-center">
-          <img src="${p.sprite_default}" alt="${p.name}"
+          <img id="detail-sprite" src="${p.sprite_default}" alt="${p.name}"
                class="w-32 h-32 mx-auto object-contain" />
+          <div class="inline-flex mt-2 rounded-md border border-gray-200 bg-gray-50 p-0.5 text-xs">
+            <button type="button" id="sprite-normal" class="sprite-mode px-3 py-1.5 rounded bg-white shadow-sm font-semibold text-navy">Normal</button>
+            <button type="button" id="sprite-shiny" class="sprite-mode px-3 py-1.5 rounded text-gray-500 font-semibold">Shiny</button>
+          </div>
         </div>
         <h2 class="text-2xl font-extrabold capitalize text-center mt-2">${p.name}</h2>
         <div class="flex flex-wrap justify-center gap-2 mt-2">
           ${renderTypeBadges(p.types, true)}
         </div>
         <div class="flex justify-center gap-2 mt-3 text-[11px] text-gray-500">
-          <span>Altura: 1,7 m</span><span>·</span><span>Peso: 90,5 kg</span>
+          <span>Altura: ${Number(p.height) > 0 ? (Number(p.height) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' m' : 'NaN'}</span>
+          <span>·</span>
+          <span>Peso: ${Number(p.weight) > 0 ? (Number(p.weight) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' kg' : 'NaN'}</span>
         </div>
 
         <p class="text-xs font-bold text-gray-500 tracking-widest mt-6 mb-3">ESTADÍSTICAS BASE</p>
@@ -261,6 +282,26 @@ async function showDetail(id) {
         </button>
       </div>
     `;
+
+    document.getElementById('detail-close').addEventListener('click', () => {
+      PokedexState.selected = null;
+      panel.innerHTML = '<div class="bg-white rounded-lg p-5 border border-gray-200 text-center text-gray-400"><p class="text-sm">Selecciona un Pokémon para ver sus estadísticas base</p></div>';
+      renderGrid();
+    });
+
+    const detailSprite = document.getElementById('detail-sprite');
+    ['normal', 'shiny'].forEach(mode => {
+      document.getElementById(`sprite-${mode}`).addEventListener('click', () => {
+        detailSprite.src = mode === 'shiny' && p.sprite_shiny ? p.sprite_shiny : p.sprite_default;
+        document.querySelectorAll('.sprite-mode').forEach(button => {
+          button.classList.remove('bg-white', 'shadow-sm', 'text-navy');
+          button.classList.add('text-gray-500');
+        });
+        const active = document.getElementById(`sprite-${mode}`);
+        active.classList.add('bg-white', 'shadow-sm', 'text-navy');
+        active.classList.remove('text-gray-500');
+      });
+    });
 
     document.getElementById('detail-fav').addEventListener('click', async () => {
       try {

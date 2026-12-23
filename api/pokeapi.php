@@ -36,6 +36,8 @@ function map_pokemon_to_cache(array $raw): array {
         'sprite_shiny'   => $raw['sprites']['front_shiny']   ?? null,
         'types'          => $raw['types']     ?? [],
         'abilities'      => $raw['abilities'] ?? [],
+        'height'         => (int)($raw['height'] ?? 0),
+        'weight'         => (int)($raw['weight'] ?? 0),
         'base_hp'        => $stats['hp']              ?? 0,
         'base_atk'       => $stats['attack']          ?? 0,
         'base_def'       => $stats['defense']         ?? 0,
