@@ -5,6 +5,62 @@ $action = $_GET['action'] ?? '';
 $method = $_SERVER['REQUEST_METHOD'];
 
 try {
+    if ($action === 'oauth_exchange' && $method === 'POST') {
+        $b = json_body();
+        $accessToken = trim((string)($b['access_token'] ?? ''));
+        if (!$accessToken) throw new Exception('Token OAuth no proporcionado', 401);
+
+        $cfg = $GLOBALS['PM_CFG'];
+        $ch = curl_init(rtrim($cfg['supabase_url'], '/') . '/auth/v1/user');
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER => [
+                'apikey: ' . ($cfg['supabase_anon_key'] ?: ''),
+                'Authorization: Bearer ' . $accessToken,
+            ],
+        ]);
+        $response = curl_exec($ch);
+        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($status !== 200) throw new Exception('No se pudo validar la sesión OAuth', 401);
+
+        $authUser = json_decode((string)$response, true);
+        $authId = $authUser['id'] ?? null;
+        $email = trim((string)($authUser['email'] ?? ''));
+        if (!$authId || !$email) throw new Exception('La cuenta OAuth no contiene identidad válida', 401);
+
+        $rows = Supabase::select('users', [
+            'id' => 'eq.' . $authId,
+            'select' => 'id,username,email',
+        ]);
+        if (!$rows) {
+            $rows = Supabase::select('users', [
+                'email' => 'eq.' . $email,
+                'select' => 'id,username,email',
+            ]);
+        }
+        if (!$rows) {
+            $metadata = $authUser['user_metadata'] ?? [];
+            $username = trim((string)($metadata['full_name'] ?? $metadata['name'] ?? explode('@', $email)[0]));
+            if (strlen($username) < 3) $username = 'Entrenador';
+            $inserted = Supabase::insert('users', [[
+                'id' => $authId,
+                'username' => $username,
+                'email' => $email,
+                'password_hash' => password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT),
+            ]]);
+            $rows = $inserted ?: [[
+                'id' => $authId,
+                'username' => $username,
+                'email' => $email,
+            ]];
+        }
+
+        $_SESSION['user_id'] = $rows[0]['id'];
+        $_SESSION['username'] = $rows[0]['username'] ?? '';
+        respond(['ok' => true, 'user' => $rows[0]]);
+    }
+
     if ($action === 'register' && $method === 'POST') {
         $b = json_body();
         $username = trim($b['username'] ?? '');

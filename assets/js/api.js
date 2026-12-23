@@ -1,6 +1,10 @@
 // Wrapper de todas las llamadas al backend PHP
 const API = (() => {
   const BASE = 'api';
+  const supabaseConfig = window.PM_SUPABASE_CONFIG;
+  const supabase = window.supabase && supabaseConfig
+    ? window.supabase.createClient(supabaseConfig.url, supabaseConfig.anonKey)
+    : null;
 
   async function request(path, options = {}) {
     const res = await fetch(BASE + '/' + path, {
@@ -22,8 +26,23 @@ const API = (() => {
     // Auth
     login:    (email, password) => request('auth.php?action=login',    { method: 'POST', body: JSON.stringify({ email, password }) }),
     register: (username, email, password) => request('auth.php?action=register', { method: 'POST', body: JSON.stringify({ username, email, password }) }),
-    logout:   () => request('auth.php?action=logout', { method: 'POST' }),
+    logout: async () => {
+      if (supabase) await supabase.auth.signOut();
+      return request('auth.php?action=logout', { method: 'POST' });
+    },
     me:       () => request('auth.php?action=me'),
+    oauthLogin: async () => {
+      if (!supabase) throw new Error('Supabase no está disponible');
+      return supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: `${location.origin}/` }
+      });
+    },
+    oauthSession: () => supabase?.auth.getSession(),
+    oauthExchange: (accessToken) => request('auth.php?action=oauth_exchange', {
+      method: 'POST',
+      body: JSON.stringify({ access_token: accessToken })
+    }),
 
     // PokéAPI (caché vía backend)
     listPokemons: (limit = 20, offset = 0) => request(`pokeapi.php?action=list&limit=${limit}&offset=${offset}`),

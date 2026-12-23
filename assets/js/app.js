@@ -55,7 +55,18 @@ Router.register('teams',     renderTeams);
 
 document.addEventListener('DOMContentLoaded', async () => {
   try {
-    State.user = await API.me();
+    const oauth = await API.oauthSession();
+    const accessToken = oauth?.data?.session?.access_token;
+    if (accessToken) {
+      const exchanged = await API.oauthExchange(accessToken);
+      State.user = exchanged.user || null;
+    }
+  } catch (err) {
+    console.warn('OAuth session unavailable:', err);
+  }
+
+  try {
+    if (!State.user) State.user = await API.me();
   } catch { State.user = null; }
 
   if (!State.user && !location.hash.startsWith('#/login')) {

@@ -33,15 +33,10 @@ function renderLogin(app) {
         <hr class="flex-1 border-gray-200" />
       </div>
 
-      <div class="grid grid-cols-3 gap-3">
-        <button class="border border-gray-200 rounded-lg py-2.5 text-sm hover:bg-gray-50 transition" disabled>
-          <i class="fa-brands fa-google text-red-500 mr-1"></i> Google
-        </button>
-        <button class="border border-gray-200 rounded-lg py-2.5 text-sm hover:bg-gray-50 transition" disabled>
-          <i class="fa-brands fa-facebook text-blue-600 mr-1"></i> Facebook
-        </button>
-        <button class="border border-gray-200 rounded-lg py-2.5 text-sm hover:bg-gray-50 transition" disabled>
-          <i class="fa-brands fa-apple mr-1"></i> Apple
+      <div class="grid grid-cols-1 gap-3">
+        <button id="google-login" type="button" class="flex w-full items-center justify-center gap-3 rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-wait disabled:opacity-70">
+          <i class="fa-brands fa-google text-lg text-red-500" aria-hidden="true"></i>
+          <span>Continuar con Google</span>
         </button>
       </div>
 
@@ -70,6 +65,20 @@ function renderLogin(app) {
   document.getElementById('switch-register').addEventListener('click', (e) => {
     e.preventDefault();
     showRegister();
+  });
+
+  document.getElementById('google-login').addEventListener('click', async () => {
+    const button = document.getElementById('google-login');
+    button.disabled = true;
+    button.querySelector('span').textContent = 'Abriendo Google…';
+    try {
+      const { error } = await API.oauthLogin();
+      if (error) throw error;
+    } catch (err) {
+      toast(err.message || 'No se pudo iniciar OAuth con Google', 'error');
+      button.disabled = false;
+      button.querySelector('span').textContent = 'Continuar con Google';
+    }
   });
 }
 
