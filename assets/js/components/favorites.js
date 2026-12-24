@@ -1,34 +1,167 @@
 const FavoritesState = {
   items: [],
   selected: null,
+  search: '',
+  filterType: null,
+  statFilters: {},
+  shiny: false,
+  page: 1,
+  pageSize: 10,
+  detailRequestId: 0,
   addOffset: 0,
   addLimit: 20,
   addItems: [],
   addSearch: '',
 };
 
+const FAVORITE_TYPE_FILTERS = ['Todos','Fuego','Agua','Planta','Eléctrico','Dragón','Fantasma'];
+const FAVORITE_TYPE_API_SLUGS = {
+  Fuego: 'fire',
+  Agua: 'water',
+  Planta: 'grass',
+  Eléctrico: 'electric',
+  Dragón: 'dragon',
+  Fantasma: 'ghost',
+};
+const FAVORITE_STAT_FILTERS = [
+  ['base_hp', 'PS'], ['base_atk', 'Ataque'], ['base_def', 'Defensa'],
+  ['base_spa', 'Ataque especial'], ['base_spd', 'Defensa especial'], ['base_spe', 'Velocidad']
+];
+
 async function renderFavorites(app) {
+  if (showFavoriteDetail.keyHandler) {
+    window.removeEventListener('keydown', showFavoriteDetail.keyHandler);
+    showFavoriteDetail.keyHandler = null;
+  }
+  FavoritesState.detailRequestId += 1;
+  FavoritesState.selected = null;
+  FavoritesState.search = '';
+  FavoritesState.filterType = null;
+  FavoritesState.statFilters = {};
+  FavoritesState.shiny = false;
+  FavoritesState.page = 1;
+
   app.innerHTML = `
-    <section class="mb-4 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <p class="text-primary text-xs font-bold tracking-widest mb-1">TU COLECCIÓN</p>
-        <h1 class="text-2xl md:text-3xl font-extrabold">Pokémon favoritos</h1>
-      </div>
-      <button id="open-add-favorite" type="button" class="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark">
+    <header class="mb-5 text-center">
+      <p class="text-primary text-xs font-bold tracking-widest mb-1">TU COLECCIÓN</p>
+      <h1 class="text-2xl md:text-3xl font-extrabold">Pokémon favoritos</h1>
+      <button id="open-add-favorite" type="button" class="mt-3 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark">
         <i class="fa-solid fa-plus mr-1" aria-hidden="true"></i>Añadir favorito
       </button>
-    </section>
-    <div class="mb-4 relative max-w-sm">
+    </header>
+    <div class="mb-4 relative mx-auto max-w-xl">
       <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-      <label for="fav-search" class="sr-only">Buscar Pokémon favoritos por nombre</label>
-      <input id="fav-search" type="search" aria-controls="fav-grid" placeholder="Buscar Pokémon por nombre..."
+      <label for="fav-search" class="sr-only">Buscar favoritos por nombre o número</label>
+      <input id="fav-search" type="search" aria-controls="fav-grid" placeholder="Buscar por nombre o número..."
              class="w-full pl-9 pr-3 py-2.5 rounded-lg bg-white border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
     </div>
-    <div id="fav-grid" class="favorites-grid" aria-live="polite"></div>
-    <nav id="fav-pager" class="flex items-center justify-center gap-2 mt-6" aria-label="Páginas de favoritos"></nav>
+    <section class="mb-4 flex items-center gap-2 overflow-x-auto pb-1" aria-label="Filtrar favoritos por tipo">
+      <div id="favorite-type-filters" class="flex gap-2"></div>
+      <button type="button" id="clear-favorite-filters" class="ml-auto px-2 text-xs font-semibold text-primary whitespace-nowrap">Limpiar filtros</button>
+    </section>
+    <details class="mb-5 rounded-xl border border-gray-200 bg-white p-4">
+      <summary class="cursor-pointer text-sm font-semibold">Filtros por estadística base</summary>
+      <p class="mt-1 mb-3 text-sm text-gray-600">Muestra favoritos con un valor igual o superior al mínimo indicado.</p>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        ${FAVORITE_STAT_FILTERS.map(([key, label]) => `
+          <div>
+            <label for="favorite-stat-${key}" class="mb-1 block text-xs font-semibold text-gray-700">${label}</label>
+            <input id="favorite-stat-${key}" data-favorite-stat="${key}" type="number" min="0" max="255" inputmode="numeric"
+                   aria-describedby="favorite-stat-help favorite-stat-error" placeholder="Sin mínimo"
+                   class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+          </div>
+        `).join('')}
+      </div>
+      <p id="favorite-stat-help" class="mt-3 text-xs text-gray-600">Introduce números enteros entre 0 y 255.</p>
+      <p id="favorite-stat-error" class="mt-1 text-sm text-red-800" role="alert" aria-live="assertive"></p>
+    </details>
+    <div class="favorites-layout">
+      <div class="min-w-0">
+        <div id="fav-grid" class="favorites-grid" aria-live="polite"></div>
+        <nav id="fav-pager" class="mt-6 flex items-center justify-center gap-2" aria-label="Páginas de favoritos"></nav>
+      </div>
+      <aside id="fav-detail-panel" class="detail-panel" aria-live="polite" aria-label="Detalles del Pokémon favorito seleccionado">
+        <div class="rounded-lg border border-gray-200 bg-white p-5 text-center text-gray-400">
+          <i class="fa-solid fa-hand-pointer mb-2 text-xl" aria-hidden="true"></i>
+          <p class="text-sm">Selecciona un Pokémon para ver sus estadísticas base</p>
+        </div>
+      </aside>
+    </div>
   `;
 
   document.getElementById('open-add-favorite').addEventListener('click', openFavoritePicker);
+  const selectedType = FavoritesState.filterType || 'Todos';
+  document.getElementById('favorite-type-filters').innerHTML = FAVORITE_TYPE_FILTERS.map(type => `
+    <button type="button" data-favorite-type="${type}" aria-pressed="${type === selectedType}"
+            class="filter-chip whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition
+              ${type === selectedType ? 'bg-navy text-white border-navy' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}">
+      ${type}
+    </button>
+  `).join('');
+  document.querySelectorAll('[data-favorite-type]').forEach(button => {
+    button.addEventListener('click', () => {
+      FavoritesState.filterType = button.dataset.favoriteType === 'Todos' ? null : button.dataset.favoriteType;
+      FavoritesState.page = 1;
+      document.querySelectorAll('[data-favorite-type]').forEach(chip => {
+        const active = chip === button;
+        chip.setAttribute('aria-pressed', String(active));
+        chip.classList.toggle('bg-navy', active);
+        chip.classList.toggle('text-white', active);
+        chip.classList.toggle('border-navy', active);
+        chip.classList.toggle('bg-white', !active);
+        chip.classList.toggle('text-gray-600', !active);
+        chip.classList.toggle('border-gray-200', !active);
+      });
+      updateFavoriteResults(app);
+    });
+  });
+  document.getElementById('fav-search').addEventListener('input', event => {
+    FavoritesState.search = event.currentTarget.value.trim().toLowerCase();
+    FavoritesState.page = 1;
+    updateFavoriteResults(app);
+  });
+  document.getElementById('clear-favorite-filters').addEventListener('click', () => {
+    FavoritesState.search = '';
+    FavoritesState.filterType = null;
+    FavoritesState.statFilters = {};
+    FavoritesState.page = 1;
+    document.getElementById('fav-search').value = '';
+    document.querySelectorAll('[data-favorite-stat]').forEach(input => {
+      input.value = '';
+      input.removeAttribute('aria-invalid');
+    });
+    document.getElementById('favorite-stat-error').textContent = '';
+    document.querySelectorAll('[data-favorite-type]').forEach(button => {
+      const active = button.dataset.favoriteType === 'Todos';
+      button.setAttribute('aria-pressed', String(active));
+      button.classList.toggle('bg-navy', active);
+      button.classList.toggle('text-white', active);
+      button.classList.toggle('border-navy', active);
+      button.classList.toggle('bg-white', !active);
+      button.classList.toggle('text-gray-600', !active);
+      button.classList.toggle('border-gray-200', !active);
+    });
+    updateFavoriteResults(app);
+  });
+  document.querySelectorAll('[data-favorite-stat]').forEach(input => {
+    input.addEventListener('input', event => {
+      const control = event.currentTarget;
+      const key = control.dataset.favoriteStat;
+      const value = control.value.trim();
+      const number = Number(value);
+      const invalid = value !== '' && (!Number.isInteger(number) || number < 0 || number > 255);
+      if (invalid) control.setAttribute('aria-invalid', 'true');
+      else control.removeAttribute('aria-invalid');
+      FavoritesState.statFilters[key] = value === '' || invalid ? null : number;
+      const invalidLabels = [...document.querySelectorAll('[data-favorite-stat][aria-invalid="true"]')]
+        .map(invalidInput => FAVORITE_STAT_FILTERS.find(([stat]) => stat === invalidInput.dataset.favoriteStat)?.[1]);
+      document.getElementById('favorite-stat-error').textContent = invalidLabels.length
+        ? `Revisa los valores de: ${invalidLabels.join(', ')}.`
+        : '';
+      FavoritesState.page = 1;
+      updateFavoriteResults(app);
+    });
+  });
   await loadFavorites(app);
 }
 
@@ -42,153 +175,161 @@ async function loadFavorites(app) {
     FavoritesState.items = favs;
     State.favoritesRaw = favs;
     State.favorites = new Set(favs.map(f => f.pokemon_id));
-    await refreshFavorites();
-
-    if (!FavoritesState.items.length) {
-      grid.innerHTML = `<div class="col-span-full rounded-2xl border border-dashed border-gray-300 py-16 text-center text-gray-400">
-        <i class="fa-regular fa-heart text-3xl mb-3"></i>
-        <p class="font-semibold text-gray-600">Todavía no tienes favoritos.</p>
-        <button id="empty-add-favorite" type="button" class="mt-4 text-sm font-semibold text-primary">Añadir tu primer Pokémon</button>
-      </div>`;
-      document.getElementById('empty-add-favorite')?.addEventListener('click', openFavoritePicker);
-      return;
-    }
-
-    let page = 1;
-    const pageSize = 10;
-
-    function renderPage() {
-      const query = document.getElementById('fav-search').value.trim().toLowerCase();
-      const filtered = query
-        ? favs.filter(f => (f.pokemon_cache?.name || '').toLowerCase().includes(query))
-        : favs;
-      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-      page = Math.min(page, totalPages);
-      const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
-
-      grid.innerHTML = visible.length ? visible.map(f => {
-        const p = f.pokemon_cache || {};
-        return `
-          <div class="bg-white rounded-lg p-3 border border-gray-200">
-            <div class="flex items-start justify-between">
-              <span class="text-[11px] text-gray-400 font-semibold">#${String(f.pokemon_id).padStart(4,'0')}</span>
-              <button type="button" class="fav-btn active" data-unfav="${f.pokemon_id}" aria-pressed="true"
-                      aria-label="Quitar a ${p.name || 'este Pokémon'} de favoritos">
-                <i class="fa-solid fa-heart"></i>
-              </button>
-            </div>
-            <img src="${p.sprite_default || ''}" alt="${p.name || ''}" class="w-20 h-20 object-contain mx-auto my-2" />
-            <p class="font-semibold capitalize text-sm text-gray-800">${p.name || 'Pokémon'}</p>
-            <div class="flex flex-wrap gap-1 mt-2">${renderTypeBadges(p.types)}</div>
-          </div>
-        `;
-      }).join('') : '<div class="col-span-full text-center py-10 text-gray-400">No hay favoritos que coincidan.</div>';
-
-      grid.querySelectorAll('[data-unfav]').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          try {
-            await API.removeFavorite(Number(btn.dataset.unfav));
-            await refreshFavorites();
-            await renderFavorites(app);
-          } catch (err) { toast(userFacingError(err, 'No se pudo quitar el favorito.'), 'error'); }
-        });
-      });
-
-      const pager = document.getElementById('fav-pager');
-      pager.innerHTML = `
-        <button type="button" class="pager-btn" ${page === 1 ? 'disabled' : ''} data-fav-prev aria-label="Página anterior"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
-        ${Array.from({length: totalPages}, (_, i) => i + 1)
-          .filter(value => value === 1 || value === totalPages || Math.abs(value - page) <= 2)
-          .map(value => `<button type="button" class="pager-number ${value === page ? 'active' : ''}" data-fav-page="${value}"
-            aria-label="Ir a la página ${value}" ${value === page ? 'aria-current="page"' : ''}>${value}</button>`).join('')}
-        <button type="button" class="pager-btn" ${page === totalPages ? 'disabled' : ''} data-fav-next aria-label="Página siguiente"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
-      `;
-      pager.querySelector('[data-fav-prev]')?.addEventListener('click', () => { page--; renderPage(); });
-      pager.querySelector('[data-fav-next]')?.addEventListener('click', () => { page++; renderPage(); });
-      pager.querySelectorAll('[data-fav-page]').forEach(button => button.addEventListener('click', () => { page = Number(button.dataset.favPage); renderPage(); }));
-    }
-
-    document.getElementById('fav-search').addEventListener('input', () => { page = 1; renderPage(); });
-    renderPage();
+    const count = favs.length;
+    ['fav-badge', 'fav-badge-m'].forEach(id => {
+      const badge = document.getElementById(id);
+      if (!badge) return;
+      badge.textContent = String(count);
+      badge.classList.toggle('hidden', count === 0);
+    });
+    renderFavoriteGrid(app);
   } catch (err) {
     grid.innerHTML = '<div class="col-span-full text-red-800 text-center py-6" role="alert"></div>';
     grid.firstElementChild.textContent = userFacingError(err, 'No se pudieron cargar los favoritos.');
+    document.getElementById('fav-pager')?.replaceChildren();
+  }
+}
+
+function getFilteredFavoriteItems() {
+  const search = FavoritesState.search.trim().toLowerCase();
+  const idSearch = search.replace(/^#/, '');
+  const typeSlug = FAVORITE_TYPE_API_SLUGS[FavoritesState.filterType] || '';
+
+  return FavoritesState.items.filter(favorite => {
+    const pokemon = favorite.pokemon_cache || {};
+    const name = (pokemon.name || '').toLowerCase();
+    const matchesId = /^\d+$/.test(idSearch) && String(favorite.pokemon_id).includes(String(Number(idSearch)));
+    if (search && !name.includes(search) && !matchesId) return false;
+    if (typeSlug && !(pokemon.types || []).some(type => (type.type?.name || type) === typeSlug)) return false;
+    return FAVORITE_STAT_FILTERS.every(([key]) => {
+      const minimum = FavoritesState.statFilters[key];
+      return minimum == null || !Number.isFinite(minimum) || Number(pokemon[key] || 0) >= minimum;
+    });
+  });
+}
+
+function updateFavoriteResults(app) {
+  const selected = FavoritesState.selected;
+  renderFavoriteGrid(app);
+  if (selected && getFilteredFavoriteItems().some(favorite => favorite.pokemon_id === selected)) {
+    showFavoriteDetail(selected);
+  }
+}
+
+function resetFavoriteDetailPanel() {
+  const panel = document.getElementById('fav-detail-panel');
+  if (panel) {
+    panel.innerHTML = `
+      <div class="rounded-lg border border-gray-200 bg-white p-5 text-center text-gray-400">
+        <i class="fa-solid fa-hand-pointer mb-2 text-xl" aria-hidden="true"></i>
+        <p class="text-sm">Selecciona un Pokémon para ver sus estadísticas base</p>
+      </div>`;
+  }
+  if (showFavoriteDetail.keyHandler) {
+    window.removeEventListener('keydown', showFavoriteDetail.keyHandler);
+    showFavoriteDetail.keyHandler = null;
   }
 }
 
 function renderFavoriteGrid(app) {
   const grid = document.getElementById('fav-grid');
-  grid.innerHTML = FavoritesState.items.map(f => {
-    const p = f.pokemon_cache || {};
-    const selected = FavoritesState.selected === f.pokemon_id;
-    return `
-      <article class="poke-card cursor-move ${selected ? 'selected' : ''}" draggable="true" data-favorite-id="${f.pokemon_id}">
-        <div class="flex items-start justify-between">
-          <span class="text-xs text-gray-400 font-semibold">#${String(f.pokemon_id).padStart(4, '0')}</span>
-          <button class="fav-btn active" data-unfavorite="${f.pokemon_id}" aria-label="Quitar de favoritos">
-            <i class="fa-solid fa-heart"></i>
+  if (!grid) return;
+  const filtered = getFilteredFavoriteItems();
+  const totalPages = Math.max(1, Math.ceil(filtered.length / FavoritesState.pageSize));
+  FavoritesState.page = Math.min(FavoritesState.page, totalPages);
+
+  if (FavoritesState.selected && !filtered.some(favorite => favorite.pokemon_id === FavoritesState.selected)) {
+    FavoritesState.selected = null;
+    FavoritesState.detailRequestId += 1;
+    resetFavoriteDetailPanel();
+  }
+
+  const visible = filtered.slice(
+    (FavoritesState.page - 1) * FavoritesState.pageSize,
+    FavoritesState.page * FavoritesState.pageSize
+  );
+  if (!FavoritesState.items.length) {
+    grid.innerHTML = `
+      <div class="col-span-full rounded-2xl border border-dashed border-gray-300 py-16 text-center text-gray-400">
+        <i class="fa-regular fa-heart mb-3 text-3xl" aria-hidden="true"></i>
+        <p class="font-semibold text-gray-600">Todavía no tienes favoritos.</p>
+        <button id="empty-add-favorite" type="button" class="mt-4 text-sm font-semibold text-primary">Añadir tu primer Pokémon</button>
+      </div>`;
+    document.getElementById('empty-add-favorite').addEventListener('click', openFavoritePicker);
+  } else if (!visible.length) {
+    grid.innerHTML = '<div class="col-span-full py-10 text-center text-gray-500">No hay favoritos que coincidan con estos filtros.</div>';
+  } else {
+    grid.innerHTML = visible.map(favorite => {
+      const pokemon = favorite.pokemon_cache || {};
+      const selected = FavoritesState.selected === favorite.pokemon_id;
+      return `
+        <article class="poke-card ${selected ? 'selected' : ''}">
+          <div class="flex items-start justify-between">
+            <span class="text-xs font-semibold text-gray-400">#${String(favorite.pokemon_id).padStart(4, '0')}</span>
+            <button type="button" class="fav-btn active" data-unfavorite="${favorite.pokemon_id}" aria-pressed="true"
+                    aria-label="Quitar a ${pokemon.name || 'este Pokémon'} de favoritos">
+              <i class="fa-solid fa-heart" aria-hidden="true"></i>
+            </button>
+          </div>
+          <button type="button" class="pokemon-detail-button w-full text-left" data-favorite-detail="${favorite.pokemon_id}"
+                  aria-pressed="${selected}" aria-label="Ver detalles de ${pokemon.name || 'Pokémon'}">
+            <span class="flex justify-center py-2">
+              <img src="${pokemon.sprite_default || ''}" alt="" class="h-20 w-20 object-contain" loading="lazy" />
+            </span>
+            <span class="block truncate text-sm font-semibold capitalize text-gray-800">${pokemon.name || 'Pokémon'}</span>
+            <span class="mt-2 flex flex-wrap gap-1">${renderTypeBadges(pokemon.types)}</span>
           </button>
-        </div>
-        <div class="flex justify-center py-3">
-          <img src="${p.sprite_default || ''}" alt="${p.name || ''}" class="h-28 w-28 object-contain" loading="lazy" />
-        </div>
-        <p class="text-lg font-bold capitalize text-gray-800">${p.name || 'Pokémon'}</p>
-        <div class="mt-2 flex flex-wrap gap-1">${renderTypeBadges(p.types)}</div>
-      </article>
-    `;
-  }).join('');
+        </article>`;
+    }).join('');
 
-  grid.querySelectorAll('[data-favorite-id]').forEach(card => {
-    card.addEventListener('click', e => {
-      if (e.target.closest('[data-unfavorite]')) return;
-      showFavoriteDetail(Number(card.dataset.favoriteId));
+    grid.querySelectorAll('[data-favorite-detail]').forEach(button => {
+      button.addEventListener('click', () => showFavoriteDetail(Number(button.dataset.favoriteDetail)));
     });
+    grid.querySelectorAll('[data-unfavorite]').forEach(button => {
+      button.addEventListener('click', async () => {
+        const id = Number(button.dataset.unfavorite);
+        try {
+          await API.removeFavorite(id);
+          await refreshFavorites();
+          if (FavoritesState.selected === id) {
+            FavoritesState.selected = null;
+            FavoritesState.detailRequestId += 1;
+            resetFavoriteDetailPanel();
+          }
+          await loadFavorites(app);
+        } catch (err) { toast(userFacingError(err, 'No se pudo quitar el favorito.'), 'error'); }
+      });
+    });
+  }
+
+  const pager = document.getElementById('fav-pager');
+  if (!pager) return;
+  if (!filtered.length || totalPages === 1) {
+    pager.replaceChildren();
+    return;
+  }
+  pager.innerHTML = `
+    <button type="button" class="pager-btn" ${FavoritesState.page === 1 ? 'disabled' : ''} data-fav-prev aria-label="Página anterior">
+      <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+    </button>
+    ${Array.from({ length: totalPages }, (_, index) => index + 1)
+      .filter(page => page === 1 || page === totalPages || Math.abs(page - FavoritesState.page) <= 2)
+      .map(page => `<button type="button" class="pager-number ${page === FavoritesState.page ? 'active' : ''}" data-fav-page="${page}"
+        aria-label="Ir a la página ${page}" ${page === FavoritesState.page ? 'aria-current="page"' : ''}>${page}</button>`).join('')}
+    <button type="button" class="pager-btn" ${FavoritesState.page === totalPages ? 'disabled' : ''} data-fav-next aria-label="Página siguiente">
+      <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+    </button>`;
+  pager.querySelector('[data-fav-prev]')?.addEventListener('click', () => {
+    FavoritesState.page -= 1;
+    renderFavoriteGrid(app);
   });
-
-  grid.querySelectorAll('[data-unfavorite]').forEach(button => {
-    button.addEventListener('click', async e => {
-      e.stopPropagation();
-      try {
-        await API.removeFavorite(Number(button.dataset.unfavorite));
-        await refreshFavorites();
-        FavoritesState.selected = null;
-        document.getElementById('fav-detail-panel').innerHTML = '<div class="rounded-2xl border border-gray-100 bg-white p-6 text-center text-gray-400 sticky top-24"><p class="text-sm">Selecciona un Pokémon para ver sus datos</p></div>';
-        await loadFavorites(app);
-      } catch (err) { toast(err.message, 'error'); }
-    });
+  pager.querySelector('[data-fav-next]')?.addEventListener('click', () => {
+    FavoritesState.page += 1;
+    renderFavoriteGrid(app);
   });
-
-  attachFavoriteDragAndDrop(grid, app);
-}
-
-function attachFavoriteDragAndDrop(grid, app) {
-  let draggedId = null;
-
-  grid.querySelectorAll('[data-favorite-id]').forEach(card => {
-    card.addEventListener('dragstart', event => {
-      draggedId = Number(card.dataset.favoriteId);
-      card.classList.add('opacity-50');
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData('text/plain', String(draggedId));
-    });
-    card.addEventListener('dragend', () => card.classList.remove('opacity-50'));
-    card.addEventListener('dragover', event => {
-      event.preventDefault();
-      card.classList.add('ring-2', 'ring-primary/30');
-    });
-    card.addEventListener('dragleave', () => card.classList.remove('ring-2', 'ring-primary/30'));
-    card.addEventListener('drop', async event => {
-      event.preventDefault();
-      card.classList.remove('ring-2', 'ring-primary/30');
-      const targetId = Number(card.dataset.favoriteId);
-      if (!draggedId || draggedId === targetId) return;
-
-      const from = FavoritesState.items.findIndex(f => f.pokemon_id === draggedId);
-      const to = FavoritesState.items.findIndex(f => f.pokemon_id === targetId);
-      if (from < 0 || to < 0) return;
-
-      const [moved] = FavoritesState.items.splice(from, 1);
-      FavoritesState.items.splice(to, 0, moved);
+  pager.querySelectorAll('[data-fav-page]').forEach(button => {
+    button.addEventListener('click', () => {
+      FavoritesState.page = Number(button.dataset.favPage);
       renderFavoriteGrid(app);
     });
   });
@@ -196,85 +337,140 @@ function attachFavoriteDragAndDrop(grid, app) {
 
 async function showFavoriteDetail(id) {
   const panel = document.getElementById('fav-detail-panel');
+  if (!panel) return;
+  const filtered = getFilteredFavoriteItems();
+  const favoriteIndex = filtered.findIndex(favorite => favorite.pokemon_id === id);
+  if (favoriteIndex < 0) return;
+
+  if (showFavoriteDetail.keyHandler) {
+    window.removeEventListener('keydown', showFavoriteDetail.keyHandler);
+    showFavoriteDetail.keyHandler = null;
+  }
+  if (FavoritesState.selected !== id) FavoritesState.shiny = false;
   FavoritesState.selected = id;
+  FavoritesState.page = Math.floor(favoriteIndex / FavoritesState.pageSize) + 1;
+  const requestId = ++FavoritesState.detailRequestId;
   renderFavoriteGrid(document.getElementById('app'));
-  panel.innerHTML = '<div class="rounded-2xl border border-gray-100 bg-white p-6 text-center text-gray-400 sticky top-24">Cargando…</div>';
+  panel.innerHTML = '<div class="rounded-lg border border-gray-200 bg-white p-5 text-center text-gray-500" role="status">Cargando detalles…</div>';
 
   try {
-    const p = await API.getPokemon(id);
+    const pokemon = await API.getPokemon(id);
+    if (requestId !== FavoritesState.detailRequestId || panel !== document.getElementById('fav-detail-panel')) return;
+    const currentFavorites = getFilteredFavoriteItems();
+    const currentIndex = currentFavorites.findIndex(favorite => favorite.pokemon_id === id);
+    if (currentIndex < 0) return resetFavoriteDetailPanel();
+    const previousFavorite = currentFavorites[currentIndex - 1] || null;
+    const nextFavorite = currentFavorites[currentIndex + 1] || null;
     const statLabels = {
-      base_hp: 'HP', base_atk: 'Ataque', base_def: 'Defensa',
+      base_hp: 'PS', base_atk: 'Ataque', base_def: 'Defensa',
       base_spa: 'At. Esp.', base_spd: 'Def. Esp.', base_spe: 'Velocidad'
     };
-    const favoriteIndex = FavoritesState.items.findIndex(favorite => favorite.pokemon_id === id);
-    const previousFavorite = favoriteIndex > 0 ? FavoritesState.items[favoriteIndex - 1] : null;
-    const nextFavorite = favoriteIndex >= 0 && favoriteIndex < FavoritesState.items.length - 1
-      ? FavoritesState.items[favoriteIndex + 1]
-      : null;
+    const height = Number(pokemon.height);
+    const weight = Number(pokemon.weight);
+    const isShiny = Boolean(FavoritesState.shiny);
     panel.innerHTML = `
-      <div class="bg-white rounded-2xl p-6 border border-gray-100 sticky top-24">
-        <div class="flex items-center justify-between">
+      <div class="sticky top-24 rounded-lg border border-gray-200 bg-white p-5">
+        <div class="mb-1 flex items-center justify-between">
           <button id="favorite-detail-prev" type="button" ${previousFavorite ? '' : 'disabled'}
                   class="rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30"
                   aria-label="Favorito anterior">
-            <i class="fa-solid fa-chevron-left"></i>
+            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
           </button>
-          <span class="text-[11px] font-semibold text-gray-400">
-            ${favoriteIndex + 1} de ${FavoritesState.items.length}
-          </span>
+          <span class="text-[11px] font-semibold text-gray-400">${currentIndex + 1} de ${currentFavorites.length}</span>
           <button id="favorite-detail-next" type="button" ${nextFavorite ? '' : 'disabled'}
                   class="rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30"
                   aria-label="Favorito siguiente">
-            <i class="fa-solid fa-chevron-right"></i>
+            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
           </button>
         </div>
-        <button id="favorite-detail-remove" type="button" class="fav-btn active float-right mt-2" aria-label="Quitar de favoritos">
-          <i class="fa-solid fa-heart"></i>
-        </button>
-        <img src="${p.sprite_default || ''}" alt="${p.name}" class="mx-auto h-36 w-36 object-contain" />
-        <h2 class="mt-2 text-2xl font-extrabold capitalize text-center">${p.name}</h2>
-        <div class="mt-2 flex flex-wrap justify-center gap-2">${renderTypeBadges(p.types, true)}</div>
-        <div class="mt-3 flex justify-center gap-2 text-xs text-gray-500">
-          <span>Altura: ${p.height == null ? '—' : `${(Number(p.height) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m`}</span>
-          <span>·</span>
-          <span>Peso: ${p.weight == null ? '—' : `${(Number(p.weight) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`}</span>
+        <div class="flex justify-end">
+          <button id="favorite-detail-remove" type="button" class="fav-btn active" aria-label="Quitar a ${pokemon.name} de favoritos">
+            <i class="fa-solid fa-heart" aria-hidden="true"></i>
+          </button>
         </div>
-        <p class="mt-6 mb-3 text-xs font-bold tracking-widest text-gray-500">ESTADÍSTICAS BASE</p>
+        <div class="text-center">
+          <img id="favorite-detail-sprite" src="${isShiny && pokemon.sprite_shiny ? pokemon.sprite_shiny : pokemon.sprite_default || ''}"
+               alt="${pokemon.name}" class="mx-auto h-32 w-32 object-contain" />
+          <div class="mt-2 inline-flex rounded-md border border-gray-200 bg-gray-50 p-0.5 text-xs">
+            <button type="button" data-favorite-sprite="normal" aria-pressed="${!isShiny}"
+                    class="favorite-sprite-mode rounded px-3 py-1.5 font-semibold ${!isShiny ? 'bg-white text-navy shadow-sm' : 'text-gray-500'}">Normal</button>
+            <button type="button" data-favorite-sprite="shiny" aria-pressed="${isShiny}"
+                    class="favorite-sprite-mode rounded px-3 py-1.5 font-semibold ${isShiny ? 'bg-white text-navy shadow-sm' : 'text-gray-500'}">Shiny</button>
+          </div>
+        </div>
+        <h2 class="mt-2 text-center text-2xl font-extrabold capitalize">${pokemon.name}</h2>
+        <div class="mt-2 flex flex-wrap justify-center gap-2">${renderTypeBadges(pokemon.types, true)}</div>
+        <div class="mt-3 flex justify-center gap-2 text-[11px] text-gray-500">
+          <span>Altura: ${height > 0 ? (height / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' m' : 'No disponible'}</span>
+          <span>·</span>
+          <span>Peso: ${weight > 0 ? (weight / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' kg' : 'No disponible'}</span>
+        </div>
+        <p class="mb-3 mt-6 text-xs font-bold tracking-widest text-gray-500">ESTADÍSTICAS BASE</p>
         <div class="space-y-2">
           ${Object.entries(statLabels).map(([key, label]) => {
-            const value = p[key] || 0;
+            const value = Number(pokemon[key]) || 0;
             return `<div class="grid grid-cols-[70px_1fr_36px] items-center gap-2">
               <span class="text-xs text-gray-500">${label}</span>
               <div class="stat-bar"><div style="width:${Math.min(100, value / 180 * 100)}%"></div></div>
-              <span class="text-xs font-semibold text-right">${value}</span>
+              <span class="text-right text-xs font-semibold">${value}</span>
             </div>`;
           }).join('')}
         </div>
-      </div>
-    `;
+        <button type="button" id="favorite-add-to-team" class="mt-6 w-full rounded-lg bg-primary py-2.5 font-semibold text-white transition hover:bg-primary-dark">
+          Añadir a un equipo
+        </button>
+      </div>`;
+
     document.getElementById('favorite-detail-prev')?.addEventListener('click', () => {
       if (previousFavorite) showFavoriteDetail(previousFavorite.pokemon_id);
     });
     document.getElementById('favorite-detail-next')?.addEventListener('click', () => {
       if (nextFavorite) showFavoriteDetail(nextFavorite.pokemon_id);
     });
+    document.querySelectorAll('[data-favorite-sprite]').forEach(button => {
+      button.addEventListener('click', () => {
+        FavoritesState.shiny = button.dataset.favoriteSprite === 'shiny';
+        const sprite = document.getElementById('favorite-detail-sprite');
+        sprite.src = FavoritesState.shiny && pokemon.sprite_shiny ? pokemon.sprite_shiny : pokemon.sprite_default || '';
+        document.querySelectorAll('[data-favorite-sprite]').forEach(mode => {
+          const active = mode === button;
+          mode.setAttribute('aria-pressed', String(active));
+          mode.classList.toggle('bg-white', active);
+          mode.classList.toggle('text-navy', active);
+          mode.classList.toggle('shadow-sm', active);
+          mode.classList.toggle('text-gray-500', !active);
+        });
+      });
+    });
+    document.getElementById('favorite-detail-remove').addEventListener('click', async () => {
+      try {
+        await API.removeFavorite(id);
+        await refreshFavorites();
+        FavoritesState.selected = null;
+        FavoritesState.detailRequestId += 1;
+        resetFavoriteDetailPanel();
+        await loadFavorites(document.getElementById('app'));
+      } catch (err) { toast(userFacingError(err, 'No se pudo quitar el favorito.'), 'error'); }
+    });
+    document.getElementById('favorite-add-to-team').addEventListener('click', () => openAddMemberModal(id));
+
     if (showFavoriteDetail.keyHandler) window.removeEventListener('keydown', showFavoriteDetail.keyHandler);
     showFavoriteDetail.keyHandler = event => {
+      if (!document.getElementById('fav-detail-panel')) {
+        window.removeEventListener('keydown', showFavoriteDetail.keyHandler);
+        showFavoriteDetail.keyHandler = null;
+        return;
+      }
       if (document.getElementById('favorite-picker-modal')) return;
       if (event.target?.matches('input, textarea, select')) return;
       if (event.key === 'ArrowLeft' && previousFavorite) showFavoriteDetail(previousFavorite.pokemon_id);
       if (event.key === 'ArrowRight' && nextFavorite) showFavoriteDetail(nextFavorite.pokemon_id);
     };
     window.addEventListener('keydown', showFavoriteDetail.keyHandler);
-    document.getElementById('favorite-detail-remove').addEventListener('click', async () => {
-      await API.removeFavorite(id);
-      await refreshFavorites();
-      FavoritesState.selected = null;
-      await loadFavorites(document.getElementById('app'));
-      panel.innerHTML = '<div class="rounded-2xl border border-gray-100 bg-white p-6 text-center text-gray-400 sticky top-24"><p class="text-sm">Selecciona un Pokémon para ver sus datos</p></div>';
-    });
   } catch (err) {
-    panel.innerHTML = `<div class="rounded-2xl bg-white p-6 text-sm text-red-500">${err.message}</div>`;
+    if (requestId !== FavoritesState.detailRequestId || panel !== document.getElementById('fav-detail-panel')) return;
+    panel.innerHTML = '<div class="rounded-lg bg-white p-5 text-sm text-red-700" role="alert"></div>';
+    panel.firstElementChild.textContent = userFacingError(err, 'No se pudieron cargar los detalles del Pokémon.');
   }
 }
 

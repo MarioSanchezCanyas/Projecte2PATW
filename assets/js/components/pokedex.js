@@ -8,6 +8,8 @@ const PokedexState = {
   statFilters: {},
   search: '',
   totalCount: 0,
+  searchTimer: null,
+  requestId: 0,
 };
 
 const TYPE_FILTERS = ['Todos','Fuego','Agua','Planta','Eléctrico','Dragón','Fantasma'];
@@ -78,6 +80,8 @@ function renderTypeBadges(types, big = false) {
 
 async function renderPokedex(app, query) {
   const q = query.get('q') || '';
+  clearTimeout(PokedexState.searchTimer);
+  PokedexState.requestId += 1;
   PokedexState.search = q;
   PokedexState.offset = 0;
   PokedexState.selected = null;
@@ -85,13 +89,13 @@ async function renderPokedex(app, query) {
   const selectedType = PokedexState.filterType || 'Todos';
 
   app.innerHTML = `
-    <form id="pokedex-search-form" class="mb-4 flex max-w-xl gap-2">
-      <div class="flex-1">
+    <header class="mb-5 text-center">
+      <h1 class="text-2xl md:text-3xl font-extrabold">Pokédex</h1>
+    </header>
+    <form id="pokedex-search-form" class="mb-4 mx-auto max-w-xl">
         <label for="pokedex-search" class="block text-sm font-semibold text-gray-700 mb-1">Buscar Pokémon por nombre o número</label>
         <input id="pokedex-search" type="search" maxlength="100" autocomplete="off" placeholder="Ej.: Pikachu o 25"
                class="w-full px-3 py-2.5 rounded-lg bg-white border border-gray-300 text-sm" />
-      </div>
-      <button type="submit" class="self-end min-h-11 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white">Buscar</button>
     </form>
     <section class="mb-4 flex items-center gap-2 overflow-x-auto pb-1" aria-label="Filtrar Pokémon por tipo">
       <div id="filter-chips" class="flex gap-2">
@@ -136,11 +140,22 @@ async function renderPokedex(app, query) {
     </div>
   `;
 
-  document.getElementById('pokedex-search').value = q;
+  const searchInput = document.getElementById('pokedex-search');
+  searchInput.value = q;
+  const updateSearch = () => {
+    PokedexState.search = searchInput.value.trim();
+    PokedexState.offset = 0;
+    PokedexState.selected = null;
+    const requestId = ++PokedexState.requestId;
+    clearTimeout(PokedexState.searchTimer);
+    resetDetailPanel();
+    document.getElementById('pokemon-grid').innerHTML = '<div class="col-span-full text-center py-10 text-gray-500" role="status">Buscando Pokémon…</div>';
+    PokedexState.searchTimer = setTimeout(() => loadPokemons(requestId), 250);
+  };
+  searchInput.addEventListener('input', updateSearch);
   document.getElementById('pokedex-search-form').addEventListener('submit', event => {
     event.preventDefault();
-    const search = document.getElementById('pokedex-search').value.trim();
-    Router.go('pokedex', search ? `q=${encodeURIComponent(search)}` : '');
+    updateSearch();
   });
 
   document.getElementById('clear-filters').addEventListener('click', () => {
@@ -195,8 +210,13 @@ async function renderPokedex(app, query) {
 
   await loadPokemons();
 }
-async function loadPokemons() {
+async function loadPokemons(requestId = null) {
+  if (requestId === null) {
+    clearTimeout(PokedexState.searchTimer);
+    requestId = ++PokedexState.requestId;
+  }
   const grid = document.getElementById('pokemon-grid');
+  if (!grid) return;
   grid.innerHTML = '<div class="col-span-full text-center py-10 text-gray-500" role="status">Cargando Pokémon…</div>';
 
   try {
@@ -204,7 +224,7 @@ async function loadPokemons() {
     const response = PokedexState.search
       ? await API.searchPokemons(PokedexState.search, PokedexState.limit, PokedexState.offset, type)
       : await API.listPokemons(PokedexState.limit, PokedexState.offset, type);
-    if (grid !== document.getElementById('pokemon-grid')) return;
+    if (requestId !== PokedexState.requestId || grid !== document.getElementById('pokemon-grid')) return;
     const res = response?.results;
     if (!Array.isArray(res)) {
       grid.innerHTML = '<div class="col-span-full text-red-800 text-center py-6" role="alert"></div>';
@@ -222,6 +242,7 @@ async function loadPokemons() {
       showDetail(PokedexState.items[0].pokemon_id);
     }
   } catch (err) {
+    if (requestId !== PokedexState.requestId || grid !== document.getElementById('pokemon-grid')) return;
     grid.innerHTML = '<div class="col-span-full text-red-800 text-center py-6" role="alert"></div>';
     grid.firstElementChild.textContent = userFacingError(err, 'No se pudieron cargar los Pokémon. Inténtalo de nuevo.');
   }
