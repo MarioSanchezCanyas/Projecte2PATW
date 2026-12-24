@@ -81,25 +81,8 @@ async function loadTeams(app) {
     `;
     document.getElementById('empty-create').addEventListener('click', () => openCreateTeamModal(app));
 
-    grid.querySelectorAll('[data-team-edit]').forEach(el => {
-      el.addEventListener('click', () => openTeamDetail(el.dataset.teamEdit));
-    });
-
-    grid.querySelectorAll('[data-team-rename]').forEach(button => {
-      button.addEventListener('click', (event) => {
-        event.stopPropagation();
-        const team = teams.find(item => item.id === button.dataset.teamRename);
-        if (team) openRenameTeamModal(team, () => loadTeams(app));
-      });
-    });
-    
-    grid.querySelectorAll('.slot-empty').forEach(el => {
-      el.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const teamId = el.dataset.teamId;
-        const slot = el.dataset.slot;
-        pickPokemonForTeam(teamId, slot, () => loadTeams(app));
-      });
+    grid.querySelectorAll('[data-team-view]').forEach(el => {
+      el.addEventListener('click', () => openTeamDetail(el.dataset.teamView));
     });
 
   } catch (err) {
@@ -116,14 +99,12 @@ function renderTeamCard(t) {
     const m = members.find(x => x.slot === i + 1);
     if (m && m.pokemon_cache) {
       const sprite = m.is_shiny ? (m.pokemon_cache.sprite_shiny || m.pokemon_cache.sprite_default) : m.pokemon_cache.sprite_default;
-      slots.push(`<div class="slot filled"><img src="${sprite}" alt="" class="w-full h-full object-contain" /></div>`);
+      slots.push(`<div class="slot filled" aria-label="${escapeHtml(m.pokemon_cache.name)}"><img src="${escapeHtml(sprite || '')}" alt="" class="w-full h-full object-contain" /></div>`);
     } else {
       slots.push(`
-        <button type="button" class="slot slot-empty cursor-pointer hover:border-primary hover:text-primary transition-colors"
-             data-team-id="${t.id}" 
-             data-slot="${i + 1}" aria-label="Añadir Pokémon a la plaza ${i + 1} de ${escapeHtml(t.name)}">
-          <i class="fa-solid fa-plus"></i>
-        </button>
+        <div class="slot slot-empty" aria-label="Plaza ${i + 1} vacía">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        </div>
       `);
     }
   }
@@ -134,16 +115,13 @@ function renderTeamCard(t) {
         <div class="w-9 h-9 rounded-full bg-blue-50 text-blue-500 flex items-center justify-center">
           <i class="fa-solid fa-shield-halved"></i>
         </div>
-        <button type="button" data-team-rename="${t.id}" class="text-gray-600 hover:text-primary p-2 rounded-lg hover:bg-red-50" aria-label="Cambiar el nombre del equipo ${escapeHtml(t.name)}" title="Cambiar el nombre del equipo">
-          <i class="fa-solid fa-pencil" aria-hidden="true"></i><span class="text-xs font-semibold">Renombrar</span>
-        </button>
       </div>
       <h3 class="font-bold text-lg">${escapeHtml(t.name)}</h3>
       <p class="text-xs text-gray-500 mt-0.5">${members.length}/${t.max_size} · Nivel 50</p>
       <div class="flex flex-wrap gap-2 mt-3">${slots.join('')}</div>
       <div class="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
         <span class="text-xs text-gray-500">${members.length} / ${t.max_size} Pokémon</span>
-        <button type="button" data-team-edit="${t.id}" aria-label="Editar equipo ${escapeHtml(t.name)}" class="text-primary text-sm font-semibold hover:underline">Editar equipo <i class="fa-solid fa-chevron-right text-[10px]" aria-hidden="true"></i></button>
+        <button type="button" data-team-view="${escapeHtml(t.id)}" aria-label="Ver equipo ${escapeHtml(t.name)}" class="text-primary text-sm font-semibold hover:underline">Ver equipo <i class="fa-solid fa-chevron-right text-[10px]" aria-hidden="true"></i></button>
       </div>
     </div>
   `;
@@ -263,7 +241,33 @@ async function openTeamDetail(teamId) {
   location.hash = '#/team?id=' + teamId;
 }
 
-async function renderTeamDetail(app, teamId) {
+function formatMoveName(move) {
+  return String(move || '').split('-').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
+}
+
+function renderNatureName(nature) {
+  if (!nature?.name) return 'Sin naturaleza';
+  const statNames = {
+    hp: 'HP', attack: 'ATK', atk: 'ATK', ataque: 'ATK',
+    defense: 'DEF', def: 'DEF', defensa: 'DEF',
+    'special-attack': 'SpA', spa: 'SpA', 'ataque especial': 'SpA',
+    'special-defense': 'SpD', spd: 'SpD', 'defensa especial': 'SpD',
+    speed: 'Spe', spe: 'Spe', velocidad: 'Spe',
+  };
+  const name = nature.name.charAt(0).toUpperCase() + nature.name.slice(1);
+  const formatStat = value => {
+    const raw = String(value || '').trim();
+    if (!raw || /^(neutral|neutra|none)$/i.test(raw)) return null;
+    const normalized = raw.replace(/^[+-]/, '').toLowerCase();
+    return statNames[normalized] || raw.replace(/^[+-]/, '');
+  };
+  const increased = formatStat(nature.increased_stat);
+  const decreased = formatStat(nature.decreased_stat);
+  if (!increased && !decreased) return name;
+  return `${name} (${increased ? `+${increased}` : ''}${increased && decreased ? ', ' : ''}${decreased ? `-${decreased}` : ''})`;
+}
+
+async function renderTeamDetail(app, teamId, editMode = false) {
   app.innerHTML = '<div class="text-center py-10 text-gray-600" role="status" aria-live="polite">Cargando equipo…</div>';
 
   try {
@@ -273,56 +277,107 @@ async function renderTeamDetail(app, teamId) {
       <section class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <h1 class="text-2xl md:text-3xl font-extrabold">${escapeHtml(team.name)}</h1>
-          <p class="text-gray-500 text-sm">${(team.members||[]).length}/${team.max_size} Pokémon</p>
+          <p class="text-gray-500 text-sm">${(team.members || []).length}/${team.max_size} Pokémon · ${editMode ? 'Modo edición' : 'Solo lectura'}</p>
         </div>
-        <div class="flex gap-2">
-          <button type="button" id="rename-team" class="px-3 py-2 rounded-lg border border-gray-200 text-gray-700 text-sm font-semibold hover:bg-gray-50"><i class="fa-solid fa-pencil mr-1" aria-hidden="true"></i>Renombrar</button>
-          <button type="button" id="delete-team" aria-label="Eliminar equipo ${escapeHtml(team.name)}" class="px-3 py-2 rounded-lg border border-red-200 text-red-700 text-sm font-semibold hover:bg-red-50">Eliminar</button>
+        <div class="flex flex-wrap gap-2">
+          ${editMode ? `
+            <button type="button" id="leave-edit-mode" class="px-3 py-2 rounded-lg border border-gray-200 text-gray-700 text-sm font-semibold hover:bg-gray-50">Terminar edición</button>
+            <button type="button" id="rename-team" class="px-3 py-2 rounded-lg border border-gray-200 text-gray-700 text-sm font-semibold hover:bg-gray-50"><i class="fa-solid fa-pencil mr-1" aria-hidden="true"></i>Renombrar</button>
+            <button type="button" id="delete-team" aria-label="Eliminar equipo ${escapeHtml(team.name)}" class="px-3 py-2 rounded-lg border border-red-200 text-red-700 text-sm font-semibold hover:bg-red-50">Eliminar</button>
+          ` : `
+            <button type="button" id="enter-edit-mode" class="px-3 py-2 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary-dark"><i class="fa-solid fa-pencil mr-1" aria-hidden="true"></i>Editar equipo</button>
+          `}
         </div>
       </section>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="team-members"></div>
     `;
 
-    document.getElementById('rename-team').addEventListener('click', () => {
-      openRenameTeamModal(team, () => Router.go('team', 'id=' + teamId));
-    });
+    if (editMode) {
+      document.getElementById('leave-edit-mode').addEventListener('click', () => renderTeamDetail(app, teamId, false));
+      document.getElementById('rename-team').addEventListener('click', () => {
+        openRenameTeamModal(team, () => renderTeamDetail(app, teamId, true));
+      });
+    } else {
+      document.getElementById('enter-edit-mode').addEventListener('click', () => renderTeamDetail(app, teamId, true));
+    }
 
     const membersEl = document.getElementById('team-members');
     const slots = [];
     for (let i = 1; i <= team.max_size; i++) {
       slots.push(team.members.find(m => m.slot === i) || null);
     }
-    
+
     membersEl.innerHTML = slots.map((m, idx) => {
       if (!m) {
-        // SOLUCIÓN 1: Hacemos que todo el bloque div sea clicable y tenga el cursor pointer
-        return `<button type="button" data-add-slot="${idx+1}" aria-label="Añadir un Pokémon a la plaza ${idx + 1}" class="cursor-pointer bg-white rounded-2xl p-5 border-2 border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-600 min-h-[140px] hover:bg-gray-50 hover:border-primary/50 transition-colors">
-          <div class="slot mb-2"><i class="fa-solid fa-plus"></i></div>
-          <p class="text-sm">Plaza ${idx+1} vacía</p>
-          <span class="mt-3 text-primary text-xs font-semibold">Añadir Pokémon</span>
-        </button>`;
+        const content = `<div class="slot mb-2">${editMode ? '<i class="fa-solid fa-plus" aria-hidden="true"></i>' : ''}</div>
+          <p class="text-sm">Plaza ${idx + 1} vacía</p>
+          ${editMode ? '<span class="mt-3 text-primary text-xs font-semibold">Añadir Pokémon</span>' : ''}`;
+        if (editMode) {
+          return `<button type="button" data-add-slot="${idx + 1}" aria-label="Añadir un Pokémon a la plaza ${idx + 1}" class="bg-white rounded-2xl p-5 border-2 border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-600 min-h-[140px] hover:bg-gray-50 hover:border-primary/50 transition-colors">${content}</button>`;
+        }
+        return `<div class="bg-white rounded-2xl p-5 border-2 border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-600 min-h-[140px]">${content}</div>`;
       }
+
       const p = m.pokemon_cache || {};
       const stats = m.final_stats || {};
       const heldItem = m.items_cache || null;
       const heldItemImage = safeImageUrl(heldItem?.image);
+      const moves = Array.isArray(m.moves) ? m.moves : [];
+      const evs = [
+        ['HP', m.ev_hp], ['Atk', m.ev_atk], ['Def', m.ev_def],
+        ['SpA', m.ev_spa], ['SpD', m.ev_spd], ['Spe', m.ev_spe],
+      ];
+      const finalStats = [
+        ['HP', stats.hp], ['Atk', stats.atk], ['Def', stats.def],
+        ['SpA', stats.spa], ['SpD', stats.spd], ['Spe', stats.spe],
+      ];
+      const totalEvs = evs.reduce((sum, [, value]) => sum + (Number(value) || 0), 0);
+
       return `
-        <div class="bg-white rounded-2xl p-4 border border-gray-100 relative group">
+        <article class="bg-white rounded-2xl p-4 border border-gray-100 relative">
           <div class="flex items-center gap-3">
-            <img src="${m.is_shiny ? (p.sprite_shiny||p.sprite_default) : p.sprite_default}" alt="${p.name || 'Pokémon'}" class="w-14 h-14 object-contain" />
+            <img src="${escapeHtml(m.is_shiny ? (p.sprite_shiny || p.sprite_default || '') : (p.sprite_default || ''))}" alt="${escapeHtml(p.name || 'Pokémon')}" class="w-14 h-14 object-contain" />
             <div class="flex-1 min-w-0">
-              <p class="font-bold capitalize truncate">${p.name}</p>
+              <h2 class="font-bold capitalize truncate">${escapeHtml(p.name || 'Pokémon')}</h2>
               <div class="flex flex-wrap gap-1 mt-1">${renderTypeBadges(p.types)}</div>
             </div>
-            <button type="button" data-remove-member="${m.id}" aria-label="Quitar a ${p.name || 'este Pokémon'} del equipo" class="text-red-700 hover:bg-red-50 p-2 rounded-lg"><i class="fa-solid fa-trash text-xs" aria-hidden="true"></i></button>
+            ${editMode ? `
+              <div class="flex items-center gap-1">
+                <button type="button" data-configure-member="${escapeHtml(m.id)}" aria-label="Editar configuración de ${escapeHtml(p.name || 'este Pokémon')}" class="text-primary hover:bg-blue-50 p-2 rounded-lg"><i class="fa-solid fa-sliders" aria-hidden="true"></i></button>
+                <button type="button" data-remove-member="${escapeHtml(m.id)}" aria-label="Quitar a ${escapeHtml(p.name || 'este Pokémon')} del equipo" class="text-red-700 hover:bg-red-50 p-2 rounded-lg"><i class="fa-solid fa-trash text-xs" aria-hidden="true"></i></button>
+              </div>
+            ` : ''}
           </div>
-          <div class="grid grid-cols-3 gap-2 mt-3 text-center text-[11px]">
-            <div><p class="text-gray-400">HP</p><p class="font-bold text-navy">${stats.hp ?? '-'}</p></div>
-            <div><p class="text-gray-400">Atk</p><p class="font-bold text-navy">${stats.atk ?? '-'}</p></div>
-            <div><p class="text-gray-400">Def</p><p class="font-bold text-navy">${stats.def ?? '-'}</p></div>
-            <div><p class="text-gray-400">SpA</p><p class="font-bold text-navy">${stats.spa ?? '-'}</p></div>
-            <div><p class="text-gray-400">SpD</p><p class="font-bold text-navy">${stats.spd ?? '-'}</p></div>
-            <div><p class="text-gray-400">Spe</p><p class="font-bold text-navy">${stats.spe ?? '-'}</p></div>
+          <div class="team-member-layout mt-4">
+            <section class="team-moveset rounded-xl border-2 p-4" aria-label="Moveset de ${escapeHtml(p.name || 'Pokémon')}">
+              <h3 class="team-moveset-heading text-xs font-extrabold tracking-widest mb-3">MOVESET</h3>
+              <ol class="grid grid-cols-1 gap-2">
+                ${[0, 1, 2, 3].map(index => `
+                  <li class="team-move-row flex items-center gap-3 rounded-lg px-3 py-2">
+                    <span class="team-move-number flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold">${index + 1}</span>
+                    <span class="text-sm font-bold">${moves[index] ? escapeHtml(formatMoveName(moves[index])) : '<span class="team-move-empty font-medium">Sin configurar</span>'}</span>
+                  </li>
+                `).join('')}
+              </ol>
+            </section>
+            <div class="space-y-3">
+              <section class="team-build-panel rounded-xl border border-gray-200 p-3">
+                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide">Naturaleza</h3>
+                <p class="mt-1 text-sm font-extrabold text-navy">${escapeHtml(renderNatureName(m.natures))}</p>
+              </section>
+              <section class="team-build-panel rounded-xl border border-gray-200 p-3">
+                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">EVs · ${totalEvs} / 510</h3>
+                <div class="grid grid-cols-3 gap-x-2 gap-y-1">
+                  ${evs.map(([label, value]) => `<div class="flex justify-between gap-1 text-xs"><span class="text-gray-500">${label}</span><strong>${Number(value) || 0}</strong></div>`).join('')}
+                </div>
+              </section>
+              <section class="team-stats-panel rounded-xl border border-gray-200 p-3">
+                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Stats finales · Nv. ${Number(m.level) || 50}</h3>
+                <div class="grid grid-cols-3 gap-x-2 gap-y-1">
+                  ${finalStats.map(([label, value]) => `<div class="flex justify-between gap-1 text-xs"><span class="text-gray-500">${label}</span><strong>${value ?? '-'}</strong></div>`).join('')}
+                </div>
+              </section>
+            </div>
           </div>
           ${heldItem ? `
             <div class="mt-3 flex items-start gap-3 rounded-lg bg-gray-50 p-3">
@@ -335,18 +390,17 @@ async function renderTeamDetail(app, teamId) {
               </div>
             </div>
           ` : ''}
-        </div>
+        </article>
       `;
     }).join('');
 
-    // --- CONFIRMACIÓN PARA BORRAR EQUIPO ---
-    document.getElementById('delete-team').addEventListener('click', async () => {
+    if (editMode) document.getElementById('delete-team').addEventListener('click', async () => {
       const confirmed = await showConfirm(
-        'Eliminar equipo', 
+        'Eliminar equipo',
         `¿Estás seguro de que quieres eliminar el equipo "${escapeHtml(team.name)}"? Esta acción no se puede deshacer.`
       );
       if (!confirmed) return;
-      
+
       try {
         await API.deleteTeam(teamId);
         toast('Equipo eliminado');
@@ -354,19 +408,25 @@ async function renderTeamDetail(app, teamId) {
       } catch (err) { toast(userFacingError(err, 'No se pudo eliminar el equipo.'), 'error'); }
     });
 
-    // --- CONFIRMACIÓN PARA BORRAR POKÉMON ---
-    membersEl.querySelectorAll('[data-remove-member]').forEach(b => {
-      b.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        if (!confirm('¿Quitar este Pokémon del equipo?')) return;
-        try { await API.removeMember(b.dataset.removeMember); Router.go('team', 'id=' + teamId); }
-        catch (err) { toast(userFacingError(err, 'No se pudo quitar el Pokémon del equipo.'), 'error'); }
+    membersEl.querySelectorAll('[data-remove-member]').forEach(button => {
+      button.addEventListener('click', async () => {
+        if (!await showConfirm('Quitar Pokémon', '¿Quieres quitar este Pokémon del equipo?')) return;
+        try {
+          await API.removeMember(button.dataset.removeMember);
+          await renderTeamDetail(app, teamId, true);
+        } catch (err) { toast(userFacingError(err, 'No se pudo quitar el Pokémon del equipo.'), 'error'); }
       });
     });
-    
-    // Añadir Pokémon
-    membersEl.querySelectorAll('[data-add-slot]').forEach(el => {
-      el.addEventListener('click', () => pickPokemonForTeam(teamId, Number(el.dataset.addSlot), () => renderTeamDetail(app, teamId)));
+
+    membersEl.querySelectorAll('[data-configure-member]').forEach(button => {
+      button.addEventListener('click', () => {
+        const member = team.members.find(item => String(item.id) === button.dataset.configureMember);
+        if (member) openConfigMemberModal(teamId, Number(member.pokemon_id), Number(member.slot), member, () => renderTeamDetail(app, teamId, true));
+      });
+    });
+
+    membersEl.querySelectorAll('[data-add-slot]').forEach(button => {
+      button.addEventListener('click', () => pickPokemonForTeam(teamId, Number(button.dataset.addSlot), () => renderTeamDetail(app, teamId, true)));
     });
   } catch (err) {
     app.innerHTML = '<div class="text-red-800 text-center py-10" role="alert"></div>';
@@ -416,7 +476,7 @@ async function pickPokemonForTeam(teamId, slot, onSaveCallback) {
     results.querySelectorAll('[data-pick]').forEach(button => {
       button.onclick = () => {
         closeModal(false);
-        openConfigMemberModal(teamId, Number(button.dataset.pick), slot);
+        openConfigMemberModal(teamId, Number(button.dataset.pick), slot, null, onSaveCallback);
       };
     });
   }
@@ -518,47 +578,34 @@ async function pickPokemonForTeam(teamId, slot, onSaveCallback) {
 // ---------------------------------------------
 // CONFIGURACIÓN COMPETITIVA
 // ---------------------------------------------
-async function openConfigMemberModal(teamId, pokemonId, slot) {
+async function openConfigMemberModal(teamId, pokemonId, slot, member = null, onSaved = null) {
   let natures;
   let items;
   let pokemon;
+  let moves;
   try {
-    [natures, items, pokemon] = await Promise.all([
-      API.natures(), API.items(), API.getPokemon(pokemonId)
+    [natures, items, pokemon, moves] = await Promise.all([
+      API.natures(), API.items(), API.getPokemon(pokemonId), API.pokemonMoves(pokemonId)
     ]);
   } catch (error) {
     toast(userFacingError(error, 'No se pudo cargar la configuración del Pokémon.'), 'error');
     return;
   }
-  if (!pokemon || !Array.isArray(natures) || natures.length === 0 || !Array.isArray(items)) {
+  if (!pokemon || !Array.isArray(natures) || natures.length === 0 || !Array.isArray(items) || !Array.isArray(moves)) {
     toast('No están disponibles los datos necesarios para configurar este Pokémon.', 'error');
     return;
   }
 
-  const statShortNames = {
-    'hp': 'HP', 'attack': 'ATK', 'defense': 'DEF', 'special-attack': 'SPA', 'special-defense': 'SPD', 'speed': 'SPE'
-  };
-
-  const formattedNatures = natures.map(n => {
-    let label = n.name.charAt(0).toUpperCase() + n.name.slice(1);
-    if (n.increased_stat && n.decreased_stat) {
-      const inc = statShortNames[n.increased_stat] || n.increased_stat;
-      const dec = statShortNames[n.decreased_stat] || n.decreased_stat;
-      label += ` (+${inc}, -${dec})`;
-    } else {
-      label += ` (Neutral)`;
-    }
-    return { ...n, label };
-  });
+  const formattedNatures = natures.map(n => ({ ...n, label: renderNatureName(n) }));
 
   const wrap = document.createElement('div');
   wrap.className = 'fixed inset-0 bg-black/40 z-50 flex items-start justify-center p-4 overflow-y-auto';
   wrap.innerHTML = `
     <div class="bg-white rounded-2xl p-6 w-full max-w-2xl my-8">
       <div class="flex items-center gap-3 mb-4">
-        <img src="${pokemon.sprite_default}" alt="" class="w-12 h-12" />
+        <img src="${escapeHtml(pokemon.sprite_default || '')}" alt="" class="w-12 h-12" />
         <div>
-          <h2 id="config-pokemon-title" class="text-xl font-extrabold capitalize">${pokemon.name}</h2>
+          <h2 id="config-pokemon-title" class="text-xl font-extrabold capitalize">${escapeHtml(pokemon.name)}</h2>
           <p class="text-sm text-gray-600">Plaza ${slot} · Nivel 50</p>
         </div>
       </div>
@@ -567,7 +614,7 @@ async function openConfigMemberModal(teamId, pokemonId, slot) {
           <div>
             <label for="config-nature" class="block text-xs font-semibold text-gray-700 mb-1">Naturaleza</label>
             <select id="config-nature" name="nature_id" required class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">
-              ${formattedNatures.map(n => `<option value="${n.id}">${n.label}</option>`).join('')}
+              ${formattedNatures.map(n => `<option value="${n.id}" ${Number(n.id) === Number(member?.nature_id) ? 'selected' : ''}>${escapeHtml(n.label)}</option>`).join('')}
             </select>
           </div>
           <div>
@@ -577,7 +624,7 @@ async function openConfigMemberModal(teamId, pokemonId, slot) {
                      aria-expanded="false" aria-controls="item-options" autocomplete="off"
                      placeholder="Busca por nombre o descripción…"
                      class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
-              <input id="config-item" type="hidden" name="held_item_id" value="" />
+              <input id="config-item" type="hidden" name="held_item_id" value="${escapeHtml(member?.held_item_id || '')}" />
               <div id="item-options" role="listbox" aria-label="Objetos equipables"
                    class="hidden absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg"></div>
               <div id="selected-item-preview" class="hidden mt-2 rounded-lg border border-gray-100 bg-gray-50 p-3" aria-live="polite"></div>
@@ -585,14 +632,31 @@ async function openConfigMemberModal(teamId, pokemonId, slot) {
           </div>
         </div>
 
+        <section class="team-moveset rounded-xl border-2 p-4" aria-labelledby="config-moveset-title">
+          <h3 id="config-moveset-title" class="team-moveset-heading text-sm font-extrabold tracking-wide mb-1">Moveset · hasta 4 movimientos</h3>
+          <p class="text-xs mb-3">Elige movimientos disponibles para este Pokémon; no se pueden repetir.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ${[0, 1, 2, 3].map(index => `
+              <div>
+                <label for="config-move-${index + 1}" class="block text-xs font-semibold mb-1">Movimiento ${index + 1}</label>
+                <select id="config-move-${index + 1}" name="moves" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">
+                  <option value="">Sin configurar</option>
+                  ${moves.map(move => `<option value="${escapeHtml(move)}" ${member?.moves?.[index] === move ? 'selected' : ''}>${escapeHtml(formatMoveName(move))}</option>`).join('')}
+                </select>
+              </div>
+            `).join('')}
+          </div>
+          <p id="move-validation" class="mt-2 text-sm text-red-800" role="alert" aria-live="assertive"></p>
+        </section>
+
         <div class="grid grid-cols-6 gap-2">
           ${['hp','atk','def','spa','spd','spe'].map(s => `
             <div class="text-center">
               <label for="iv-${s}" class="block text-xs text-gray-700 font-semibold uppercase">${s}</label>
-              <input id="iv-${s}" name="iv_${s}" type="number" min="0" max="31" value="31" required
+              <input id="iv-${s}" name="iv_${s}" type="number" min="0" max="31" value="${member?.[`iv_${s}`] ?? 31}" required
                      aria-label="IV de ${s.toUpperCase()} (de 0 a 31)"
                      class="w-full mt-1 text-center px-1 py-1.5 border border-gray-300 rounded text-sm" />
-              <input id="ev-${s}" name="ev_${s}" type="number" min="0" max="252" value="0" required
+              <input id="ev-${s}" name="ev_${s}" type="number" min="0" max="252" value="${member?.[`ev_${s}`] ?? 0}" required
                      aria-label="EV de ${s.toUpperCase()} (de 0 a 252)"
                      class="ev-input w-full mt-1 text-center px-1 py-1.5 border border-gray-300 rounded text-sm" />
             </div>
@@ -651,6 +715,9 @@ async function openConfigMemberModal(teamId, pokemonId, slot) {
     `;
     itemPreview.classList.remove('hidden');
   }
+
+  const selectedItem = member && items.find(item => Number(item.item_id) === Number(member.held_item_id));
+  if (selectedItem) renderSelectedItem(selectedItem);
 
   function renderItemOptions(query = '') {
     const term = query.trim().toLowerCase();
@@ -743,6 +810,8 @@ async function openConfigMemberModal(teamId, pokemonId, slot) {
   const ivInputs = wrap.querySelectorAll('input[name^="iv_"]');
   const totalDisplay = wrap.querySelector('#ev-total-display');
   const evValidation = wrap.querySelector('#ev-validation');
+  const moveInputs = [...wrap.querySelectorAll('select[name="moves"]')];
+  const moveValidation = wrap.querySelector('#move-validation');
 
   function updateEvTotal() {
     const total = [...evInputs].reduce((sum, input) => sum + (Number(input.value) || 0), 0);
@@ -780,6 +849,8 @@ async function openConfigMemberModal(teamId, pokemonId, slot) {
 
   evInputs.forEach(input => setupInput(input, 252, true));
   ivInputs.forEach(input => setupInput(input, 31, false));
+  updateEvTotal();
+  moveInputs.forEach(input => input.addEventListener('change', () => { moveValidation.textContent = ''; }));
 
   wrap.querySelector('#cfg-form').onsubmit = async (e) => {
     e.preventDefault();
@@ -790,6 +861,13 @@ async function openConfigMemberModal(teamId, pokemonId, slot) {
       return;
     }
 
+    const selectedMoves = fd.getAll('moves').filter(Boolean);
+    if (new Set(selectedMoves).size !== selectedMoves.length) {
+      moveValidation.textContent = 'No puedes seleccionar el mismo movimiento más de una vez.';
+      moveInputs.find(input => selectedMoves.filter(move => move === input.value).length > 1)?.focus();
+      return;
+    }
+
     const totalEv = [...evInputs].reduce((sum, input) => sum + (Number(input.value) || 0), 0);
     if (totalEv > 510) {
       evValidation.textContent = 'La suma de EV no puede superar 510. Reduce alguno de los valores.';
@@ -797,16 +875,23 @@ async function openConfigMemberModal(teamId, pokemonId, slot) {
       return;
     }
 
-    const payload = { team_id: teamId, pokemon_id: pokemonId, slot, level: 50 };
+    const payload = member
+      ? { id: member.id }
+      : { team_id: teamId, pokemon_id: pokemonId, slot, level: 50 };
     for (const [k, v] of fd.entries()) {
+      if (k === 'moves') continue;
       payload[k] = v === '' ? null : (isNaN(Number(v)) ? v : Number(v));
     }
+    payload.moves = selectedMoves;
     
     try {
-      await API.addMember(payload);
+      if (member) await API.updateMember(payload);
+      else await API.addMember(payload);
       closeModal(false);
-      toast('Pokémon añadido al equipo');
-      if (location.hash.includes('#/team')) {
+      toast(member ? 'Configuración del Pokémon actualizada' : 'Pokémon añadido al equipo');
+      if (typeof onSaved === 'function') {
+        await onSaved();
+      } else if (location.hash.includes('#/team')) {
         Router.go('team', 'id=' + teamId);
       } else {
         await loadTeams(document.getElementById('app'));

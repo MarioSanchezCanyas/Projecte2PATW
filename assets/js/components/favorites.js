@@ -49,7 +49,7 @@ async function renderFavorites(app) {
         <i class="fa-solid fa-plus mr-1" aria-hidden="true"></i>Añadir favorito
       </button>
     </header>
-    <div class="mb-4 relative mx-auto max-w-xl">
+    <div class="mb-4 relative max-w-xl">
       <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
       <label for="fav-search" class="sr-only">Buscar favoritos por nombre o número</label>
       <input id="fav-search" type="search" aria-controls="fav-grid" placeholder="Buscar por nombre o número..."

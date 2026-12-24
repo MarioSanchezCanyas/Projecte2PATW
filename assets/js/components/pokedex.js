@@ -5,6 +5,7 @@ const PokedexState = {
   limit: 20,
   selected: null,
   filterType: null,
+  typeFromSearch: false,
   statFilters: {},
   search: '',
   totalCount: 0,
@@ -12,15 +13,36 @@ const PokedexState = {
   requestId: 0,
 };
 
-const TYPE_FILTERS = ['Todos','Fuego','Agua','Planta','Eléctrico','Dragón','Fantasma'];
+const TYPE_FILTERS = [
+  'Todos', 'Normal', 'Fuego', 'Agua', 'Eléctrico', 'Planta', 'Hielo', 'Lucha',
+  'Veneno', 'Tierra', 'Volador', 'Psíquico', 'Bicho', 'Roca', 'Fantasma',
+  'Dragón', 'Siniestro', 'Acero', 'Hada'
+];
 const TYPE_API_SLUGS = {
+  Normal: 'normal',
   Fuego: 'fire',
   Agua: 'water',
-  Planta: 'grass',
   Eléctrico: 'electric',
-  Dragón: 'dragon',
+  Planta: 'grass',
+  Hielo: 'ice',
+  Lucha: 'fighting',
+  Veneno: 'poison',
+  Tierra: 'ground',
+  Volador: 'flying',
+  Psíquico: 'psychic',
+  Bicho: 'bug',
+  Roca: 'rock',
   Fantasma: 'ghost',
+  Dragón: 'dragon',
+  Siniestro: 'dark',
+  Acero: 'steel',
+  Hada: 'fairy',
 };
+const TYPE_QUERY_LABELS = new Map([['todos', 'Todos']]);
+Object.entries(TYPE_API_SLUGS).forEach(([label, slug]) => {
+  TYPE_QUERY_LABELS.set(label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), label);
+  TYPE_QUERY_LABELS.set(slug, label);
+});
 const STAT_FILTERS = [
   ['base_hp', 'PS'], ['base_atk', 'Ataque'], ['base_def', 'Defensa'],
   ['base_spa', 'Ataque especial'], ['base_spd', 'Defensa especial'], ['base_spe', 'Velocidad']
@@ -78,11 +100,40 @@ function renderTypeBadges(types, big = false) {
   }).join(' ');
 }
 
+function getTypeFilterFromQuery(query) {
+  const normalized = query.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return TYPE_QUERY_LABELS.get(normalized) || null;
+}
+
+function updateTypeFilterChips(selectedType) {
+  const expanded = document.getElementById('toggle-type-filters')?.getAttribute('aria-expanded') === 'true';
+  document.querySelectorAll('[data-type]').forEach(button => {
+    const active = button.dataset.type === selectedType;
+    button.setAttribute('aria-pressed', String(active));
+    button.classList.toggle('bg-navy', active);
+    button.classList.toggle('text-white', active);
+    button.classList.toggle('border-navy', active);
+    button.classList.toggle('bg-white', !active);
+    button.classList.toggle('text-gray-600', !active);
+    button.classList.toggle('border-gray-200', !active);
+    if (button.classList.contains('filter-chip-extra')) {
+      button.hidden = !expanded && !active;
+    }
+  });
+}
+
 async function renderPokedex(app, query) {
   const q = query.get('q') || '';
+  const queryType = getTypeFilterFromQuery(q);
   clearTimeout(PokedexState.searchTimer);
   PokedexState.requestId += 1;
-  PokedexState.search = q;
+  PokedexState.typeFromSearch = queryType !== null;
+  if (queryType) {
+    PokedexState.filterType = queryType === 'Todos' ? null : queryType;
+    PokedexState.search = '';
+  } else {
+    PokedexState.search = q;
+  }
   PokedexState.offset = 0;
   PokedexState.selected = null;
   PokedexState.statFilters = {};
@@ -92,21 +143,25 @@ async function renderPokedex(app, query) {
     <header class="mb-5 text-center">
       <h1 class="text-2xl md:text-3xl font-extrabold">Pokédex</h1>
     </header>
-    <form id="pokedex-search-form" class="mb-4 mx-auto max-w-xl">
+    <form id="pokedex-search-form" class="mb-4 max-w-xl">
         <label for="pokedex-search" class="block text-sm font-semibold text-gray-700 mb-1">Buscar Pokémon por nombre o número</label>
         <input id="pokedex-search" type="search" maxlength="100" autocomplete="off" placeholder="Ej.: Pikachu o 25"
                class="w-full px-3 py-2.5 rounded-lg bg-white border border-gray-300 text-sm" />
     </form>
-    <section class="mb-4 flex items-center gap-2 overflow-x-auto pb-1" aria-label="Filtrar Pokémon por tipo">
-      <div id="filter-chips" class="flex gap-2">
-        ${TYPE_FILTERS.map(f => `
-          <button type="button" data-type="${f}" aria-pressed="${f === selectedType}" class="filter-chip whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold border transition
-            ${f === selectedType ? 'bg-navy text-white border-navy' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}">
-            ${f}
-          </button>
-        `).join('')}
+    <section class="mb-4" aria-labelledby="type-filter-title">
+      <h2 id="type-filter-title" class="mb-2 text-sm font-semibold">Tipo de Pokémon</h2>
+      <div class="flex flex-wrap items-center gap-2">
+        <div id="filter-chips" class="flex flex-wrap gap-2">
+          ${TYPE_FILTERS.map((f, index) => `
+            <button type="button" data-type="${f}" aria-pressed="${f === selectedType}" class="filter-chip ${index > 6 ? 'filter-chip-extra' : ''} whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold border transition" ${index > 6 && f !== selectedType ? 'hidden' : ''}
+              ${f === selectedType ? 'bg-navy text-white border-navy' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}">
+              ${f}
+            </button>
+          `).join('')}
+        </div>
+        <button type="button" id="toggle-type-filters" aria-expanded="false" aria-controls="filter-chips" class="px-2 text-xs font-semibold text-primary whitespace-nowrap">Ver más</button>
+        <button type="button" id="clear-filters" class="ml-auto px-2 text-xs font-semibold text-primary whitespace-nowrap">Limpiar filtros</button>
       </div>
-      <button type="button" id="clear-filters" class="ml-auto text-primary text-xs font-semibold whitespace-nowrap px-2">Limpiar filtros</button>
     </section>
 
     <details class="mb-5 rounded-xl border border-gray-200 bg-white p-4">
@@ -143,7 +198,21 @@ async function renderPokedex(app, query) {
   const searchInput = document.getElementById('pokedex-search');
   searchInput.value = q;
   const updateSearch = () => {
-    PokedexState.search = searchInput.value.trim();
+    const queryText = searchInput.value.trim();
+    const queryType = getTypeFilterFromQuery(queryText);
+    if (queryType) {
+      PokedexState.filterType = queryType === 'Todos' ? null : queryType;
+      PokedexState.search = '';
+      PokedexState.typeFromSearch = true;
+      updateTypeFilterChips(queryType);
+    } else {
+      if (PokedexState.typeFromSearch) {
+        PokedexState.filterType = null;
+        updateTypeFilterChips('Todos');
+      }
+      PokedexState.typeFromSearch = false;
+      PokedexState.search = queryText;
+    }
     PokedexState.offset = 0;
     PokedexState.selected = null;
     const requestId = ++PokedexState.requestId;
@@ -158,8 +227,17 @@ async function renderPokedex(app, query) {
     updateSearch();
   });
 
+  document.getElementById('toggle-type-filters').addEventListener('click', event => {
+    const button = event.currentTarget;
+    const expanded = button.getAttribute('aria-expanded') !== 'true';
+    button.setAttribute('aria-expanded', String(expanded));
+    button.textContent = expanded ? 'Ver menos' : 'Ver más';
+    updateTypeFilterChips(PokedexState.filterType || 'Todos');
+  });
+
   document.getElementById('clear-filters').addEventListener('click', () => {
     PokedexState.filterType = null;
+    PokedexState.typeFromSearch = false;
     PokedexState.offset = 0;
     PokedexState.statFilters = {};
     PokedexState.search = '';
@@ -169,17 +247,7 @@ async function renderPokedex(app, query) {
     document.querySelectorAll('[data-stat-filter]').forEach(input => { input.value = ''; });
     document.querySelectorAll('[data-stat-filter]').forEach(input => input.removeAttribute('aria-invalid'));
     document.getElementById('stat-filter-error').textContent = '';
-    const allButton = document.querySelector('[data-type="Todos"]');
-    document.querySelectorAll('.filter-chip').forEach(button => {
-      const active = button === allButton;
-      button.setAttribute('aria-pressed', String(active));
-      button.classList.toggle('bg-navy', active);
-      button.classList.toggle('text-white', active);
-      button.classList.toggle('border-navy', active);
-      button.classList.toggle('bg-white', !active);
-      button.classList.toggle('text-gray-600', !active);
-      button.classList.toggle('border-gray-200', !active);
-    });
+    updateTypeFilterChips('Todos');
     if (location.hash === '#/pokedex') loadPokemons();
     else Router.go('pokedex');
   });
@@ -187,16 +255,15 @@ async function renderPokedex(app, query) {
   document.querySelectorAll('.filter-chip').forEach(btn => {
     btn.addEventListener('click', () => {
       PokedexState.filterType = btn.dataset.type === 'Todos' ? null : btn.dataset.type;
+      if (PokedexState.typeFromSearch) {
+        searchInput.value = '';
+        PokedexState.search = '';
+      }
+      PokedexState.typeFromSearch = false;
       PokedexState.offset = 0;
       PokedexState.selected = null;
       resetDetailPanel();
-      document.querySelectorAll('.filter-chip').forEach(b => {
-        b.setAttribute('aria-pressed', String(b === btn));
-        b.classList.remove('bg-navy','text-white','border-navy');
-        b.classList.add('bg-white','text-gray-600','border-gray-200');
-      });
-      btn.classList.remove('bg-white','text-gray-600','border-gray-200');
-      btn.classList.add('bg-navy','text-white','border-navy');
+      updateTypeFilterChips(btn.dataset.type);
       loadPokemons();
     });
   });

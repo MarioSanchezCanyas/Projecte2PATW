@@ -115,11 +115,9 @@ function updateThemeToggles() {
   const isDark = document.documentElement.dataset.theme !== 'light';
   document.querySelectorAll('[data-theme-toggle]').forEach(button => {
     const label = isDark ? 'Modo oscuro activado' : 'Modo claro activado';
-    const visibleLabel = button.querySelector('.theme-switch-label');
     button.setAttribute('aria-label', label);
     button.setAttribute('title', label);
     button.setAttribute('aria-checked', String(isDark));
-    if (visibleLabel) visibleLabel.textContent = isDark ? 'DARK MODE' : 'LIGHT MODE';
   });
 }
 
