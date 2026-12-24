@@ -49,7 +49,35 @@ function map_pokemon_to_cache(array $raw): array {
 
 // ---------- Lógica de negocio ----------
 
-function list_pokemons(int $limit = 20, int $offset = 0): array {
+function pokemon_ids_by_type(string $type): array {
+    $allowedTypes = ['fire', 'water', 'grass', 'electric', 'dragon', 'ghost'];
+    if (!in_array($type, $allowedTypes, true)) {
+        throw new Exception('El tipo de Pokémon seleccionado no es válido.', 400);
+    }
+
+    $data = pokeapi_get('type/' . $type);
+    if ($data === null || !isset($data['pokemon']) || !is_array($data['pokemon'])) {
+        throw new Exception('No se pudo cargar el filtro de tipos de Pokémon.');
+    }
+
+    $ids = [];
+    foreach ($data['pokemon'] as $entry) {
+        if (preg_match('#/pokemon/(\d+)/?$#', $entry['pokemon']['url'] ?? '', $match)) {
+            $ids[] = (int)$match[1];
+        }
+    }
+    return array_values(array_unique($ids));
+}
+
+function list_pokemons(int $limit = 20, int $offset = 0, string $type = ''): array {
+    if ($type !== '') {
+        $ids = pokemon_ids_by_type($type);
+        $pageIds = array_slice($ids, $offset, $limit);
+        $results = [];
+        foreach ($pageIds as $id) $results[] = get_pokemon($id);
+        return ['results' => $results, 'total' => count($ids)];
+    }
+
     $page = pokeapi_get("pokemon?limit={$limit}&offset={$offset}");
     if ($page === null) throw new Exception('No se pudo conectar con el catálogo de Pokémon.');
     if (empty($page['results'])) {
@@ -102,7 +130,7 @@ function list_pokemons(int $limit = 20, int $offset = 0): array {
     return ['results' => $ordered, 'total' => (int)($page['count'] ?? count($ordered))];
 }
 
-function search_pokemons(string $query, int $limit = 10, int $offset = 0): array {
+function search_pokemons(string $query, int $limit = 10, int $offset = 0, string $type = ''): array {
     $query = trim($query);
     $utf16Query = function_exists('iconv') ? iconv('UTF-8', 'UTF-16LE', $query) : false;
     $queryLength = $utf16Query === false ? strlen($query) : (int)(strlen($utf16Query) / 2);
@@ -115,13 +143,15 @@ function search_pokemons(string $query, int $limit = 10, int $offset = 0): array
         throw new Exception('No se pudo conectar con el catálogo de Pokémon.');
     }
 
+    $typeIds = $type !== '' ? array_fill_keys(pokemon_ids_by_type($type), true) : null;
     $matches = [];
     foreach ($catalog['results'] as $entry) {
         if (!preg_match('#/pokemon/(\d+)/?$#', $entry['url'] ?? '', $match)) continue;
         $id = (int)$match[1];
         $name = (string)($entry['name'] ?? '');
         $name = function_exists('mb_strtolower') ? mb_strtolower($name, 'UTF-8') : strtolower($name);
-        if (strpos($name, $query) !== false || (ctype_digit($query) && strpos((string)$id, $query) === 0)) {
+        if (($typeIds === null || isset($typeIds[$id])) &&
+            (strpos($name, $query) !== false || (ctype_digit($query) && strpos((string)$id, $query) === 0))) {
             $matches[] = $id;
         }
     }
@@ -259,14 +289,16 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
             case 'list':
                 respond(list_pokemons(
                     max(1, min(100, (int)($_GET['limit']  ?? 20))),
-                    max(0, (int)($_GET['offset'] ?? 0))
+                    max(0, (int)($_GET['offset'] ?? 0)),
+                    (string)($_GET['type'] ?? '')
                 ));
 
             case 'search':
                 respond(search_pokemons(
                     (string)($_GET['q'] ?? ''),
                     max(1, min(50, (int)($_GET['limit'] ?? 10))),
-                    max(0, (int)($_GET['offset'] ?? 0))
+                    max(0, (int)($_GET['offset'] ?? 0)),
+                    (string)($_GET['type'] ?? '')
                 ));
 
             case 'detail':

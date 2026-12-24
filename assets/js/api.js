@@ -59,9 +59,11 @@ const API = (() => {
     }),
 
     // PokéAPI (caché vía backend)
-    listPokemons: (limit = 20, offset = 0) => request(`pokeapi.php?action=list&limit=${limit}&offset=${offset}`),
-    searchPokemons: (query, limit = 10, offset = 0) => request(
-      `pokeapi.php?action=search&q=${encodeURIComponent(query)}&limit=${limit}&offset=${offset}`
+    listPokemons: (limit = 20, offset = 0, type = '') => request(
+      `pokeapi.php?action=list&limit=${limit}&offset=${offset}&type=${encodeURIComponent(type)}`
+    ),
+    searchPokemons: (query, limit = 10, offset = 0, type = '') => request(
+      `pokeapi.php?action=search&q=${encodeURIComponent(query)}&limit=${limit}&offset=${offset}&type=${encodeURIComponent(type)}`
     ),
     getPokemon:   (id)                     => request(`pokeapi.php?action=detail&id=${encodeURIComponent(id)}`),
     natures:      ()                       => request('pokeapi.php?action=natures'),

@@ -111,6 +111,31 @@ function syncAppShell() {
 
 window.syncAppShell = syncAppShell;
 
+function updateThemeToggles() {
+  const isDark = document.documentElement.dataset.theme !== 'light';
+  document.querySelectorAll('[data-theme-toggle]').forEach(button => {
+    button.setAttribute('aria-label', isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+    button.setAttribute('title', isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+    button.setAttribute('aria-pressed', String(isDark));
+    button.innerHTML = isDark
+      ? '<i class="fa-solid fa-sun" aria-hidden="true"></i>'
+      : '<i class="fa-solid fa-moon" aria-hidden="true"></i>';
+    if (button.classList.contains('mobile-nav-item')) {
+      button.insertAdjacentHTML('beforeend', `<span>${isDark ? 'Claro' : 'Oscuro'}</span>`);
+    }
+  });
+}
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  updateThemeToggles();
+  try {
+    localStorage.setItem('pm-theme', theme);
+  } catch (error) {
+    console.warn('No se pudo guardar la preferencia del tema:', error);
+  }
+}
+
 async function refreshFavorites() {
   try {
     const favs = await API.listFavorites();
@@ -171,12 +196,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (State.user) await refreshFavorites();
   syncAppShell();
 
-  // Búsqueda global redirige a pokedex
-  document.getElementById('global-search')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      const q = e.target.value.trim();
-      Router.go('pokedex', q ? `q=${encodeURIComponent(q)}` : '');
-    }
+  updateThemeToggles();
+  document.querySelectorAll('[data-theme-toggle]').forEach(button => {
+    button.addEventListener('click', () => {
+      setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    });
   });
 
   const closeLogoutConfirm = (restoreFocus = false) => {

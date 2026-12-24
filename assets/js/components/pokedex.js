@@ -11,6 +11,14 @@ const PokedexState = {
 };
 
 const TYPE_FILTERS = ['Todos','Fuego','Agua','Planta','Eléctrico','Dragón','Fantasma'];
+const TYPE_API_SLUGS = {
+  Fuego: 'fire',
+  Agua: 'water',
+  Planta: 'grass',
+  Eléctrico: 'electric',
+  Dragón: 'dragon',
+  Fantasma: 'ghost',
+};
 const STAT_FILTERS = [
   ['base_hp', 'PS'], ['base_atk', 'Ataque'], ['base_def', 'Defensa'],
   ['base_spa', 'Ataque especial'], ['base_spd', 'Defensa especial'], ['base_spe', 'Velocidad']
@@ -132,8 +140,6 @@ async function renderPokedex(app, query) {
   document.getElementById('pokedex-search-form').addEventListener('submit', event => {
     event.preventDefault();
     const search = document.getElementById('pokedex-search').value.trim();
-    const globalSearch = document.getElementById('global-search');
-    if (globalSearch) globalSearch.value = search;
     Router.go('pokedex', search ? `q=${encodeURIComponent(search)}` : '');
   });
 
@@ -145,8 +151,6 @@ async function renderPokedex(app, query) {
     PokedexState.selected = null;
     PokedexState.totalCount = 0;
     document.getElementById('pokedex-search').value = '';
-    const globalSearch = document.getElementById('global-search');
-    if (globalSearch) globalSearch.value = '';
     document.querySelectorAll('[data-stat-filter]').forEach(input => { input.value = ''; });
     document.querySelectorAll('[data-stat-filter]').forEach(input => input.removeAttribute('aria-invalid'));
     document.getElementById('stat-filter-error').textContent = '';
@@ -196,9 +200,10 @@ async function loadPokemons() {
   grid.innerHTML = '<div class="col-span-full text-center py-10 text-gray-500" role="status">Cargando Pokémon…</div>';
 
   try {
+    const type = TYPE_API_SLUGS[PokedexState.filterType] || '';
     const response = PokedexState.search
-      ? await API.searchPokemons(PokedexState.search, PokedexState.limit, PokedexState.offset)
-      : await API.listPokemons(PokedexState.limit, PokedexState.offset);
+      ? await API.searchPokemons(PokedexState.search, PokedexState.limit, PokedexState.offset, type)
+      : await API.listPokemons(PokedexState.limit, PokedexState.offset, type);
     if (grid !== document.getElementById('pokemon-grid')) return;
     const res = response?.results;
     if (!Array.isArray(res)) {
@@ -208,15 +213,8 @@ async function loadPokemons() {
     }
     PokedexState.totalCount = Number(response.total) || 0;
 
-    let filtered = res;
-
-    if (PokedexState.filterType) {
-      filtered = filtered.filter(p =>
-        (p.types || []).some(t => (TYPE_MAP[t.type?.name] || t.type?.name) === PokedexState.filterType)
-      );
-    }
-    PokedexState.pageItems = filtered;
-    PokedexState.items = applyStatFilters(filtered);
+    PokedexState.pageItems = res;
+    PokedexState.items = applyStatFilters(res);
     renderGrid();
     renderPager(PokedexState.offset + res.length < PokedexState.totalCount);
 
