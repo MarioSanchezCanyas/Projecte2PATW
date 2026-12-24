@@ -4,6 +4,15 @@ require_once __DIR__ . '/db.php';
 $action = $_GET['action'] ?? '';
 $method = $_SERVER['REQUEST_METHOD'];
 
+function character_length(string $value): int {
+    if (function_exists('iconv')) {
+        $utf16 = iconv('UTF-8', 'UTF-16LE', $value);
+        if ($utf16 !== false) return (int)(strlen($utf16) / 2);
+    }
+    $length = preg_match_all('/./us', $value);
+    return $length === false ? strlen($value) : $length;
+}
+
 try {
     if ($action === 'oauth_exchange' && $method === 'POST') {
         $b = json_body();
@@ -67,15 +76,17 @@ try {
         $email    = trim($b['email']    ?? '');
         $password = (string)($b['password'] ?? '');
 
-        if (strlen($username) < 3)  throw new Exception('Nom massa curt');
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new Exception('Email invàlid');
-        if (strlen($password) < 6)  throw new Exception('Contrasenya massa curta');
+        $usernameLength = character_length($username);
+        if ($usernameLength < 3) throw new Exception('El nombre debe tener al menos 3 caracteres.');
+        if ($usernameLength > 40) throw new Exception('El nombre no puede superar los 40 caracteres.');
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new Exception('Escribe un correo electrónico válido.');
+        if (character_length($password) < 6) throw new Exception('La contraseña debe tener al menos 6 caracteres.');
 
         $existing = Supabase::select('users', [
             'or' => "(username.eq.{$username},email.eq.{$email})",
             'select' => 'id',
         ]);
-        if ($existing) throw new Exception('Usuari o email ja registrat');
+        if ($existing) throw new Exception('Ese nombre o correo ya está registrado. Prueba con otros datos.');
 
         $rows = Supabase::insert('users', [[
             'username'      => $username,
@@ -95,7 +106,7 @@ try {
             'select' => 'id,username,email,password_hash',
         ]);
         if (!$rows || !password_verify($password, $rows[0]['password_hash'])) {
-            throw new Exception('Credencials incorrectes', 401);
+            throw new Exception('El correo o la contraseña no son correctos. Revisa los datos e inténtalo de nuevo.', 401);
         }
         $_SESSION['user_id']   = $rows[0]['id'];
         $_SESSION['username']  = $rows[0]['username'];
@@ -110,14 +121,14 @@ try {
     }
 
     if ($action === 'me') {
-        if (empty($_SESSION['user_id'])) respond(['error' => 'No autenticado'], 401);
+        if (empty($_SESSION['user_id'])) respond(['error' => 'No has iniciado sesión.'], 401);
         respond([
             'id'       => $_SESSION['user_id'],
             'username' => $_SESSION['username'] ?? '',
         ]);
     }
 
-    respond(['error' => 'Acció desconeguda'], 400);
+    respond(['error' => 'Esta acción no está disponible.'], 400);
 } catch (Throwable $e) {
     $status = $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 500;
     respond(['error' => $e->getMessage()], $status);

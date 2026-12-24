@@ -8,17 +8,24 @@ header('Content-Type: application/json; charset=utf-8');
 
 function validate_member_payload(array $b): void {
     $level = (int)($b['level'] ?? 50);
-    if ($level < 1 || $level > 100) throw new Exception('Nivell fora de rang (1-100)');
+    if ($level < 1 || $level > 100) throw new Exception('El nivel debe estar entre 1 y 100.');
 
     $sumEv = 0;
     foreach (['hp','atk','def','spa','spd','spe'] as $s) {
         $iv = (int)($b["iv_$s"] ?? 31);
         $ev = (int)($b["ev_$s"] ?? 0);
-        if ($iv < 0 || $iv > 31) throw new Exception("IV $s fora de rang (0-31)");
-        if ($ev < 0 || $ev > 252) throw new Exception("EV $s fora de rang (0-252)");
+        if ($iv < 0 || $iv > 31) throw new Exception("El IV de $s debe estar entre 0 y 31.");
+        if ($ev < 0 || $ev > 252) throw new Exception("El EV de $s debe estar entre 0 y 252.");
         $sumEv += $ev;
     }
-    if ($sumEv > 510) throw new Exception('La suma total d\'EVs supera 510');
+    if ($sumEv > 510) throw new Exception('La suma de EV no puede superar 510.');
+}
+
+function validate_team_name(string $name): void {
+    if ($name === '') throw new Exception('Escribe un nombre para el equipo.');
+    $utf16 = function_exists('iconv') ? iconv('UTF-8', 'UTF-16LE', $name) : false;
+    $length = $utf16 === false ? strlen($name) : (int)(strlen($utf16) / 2);
+    if ($length > 50) throw new Exception('El nombre del equipo no puede superar los 50 caracteres.');
 }
 
 function compute_stats(array $m, array $p, array $nature): array {
@@ -49,7 +56,7 @@ function team_with_members(string $uid, string $teamId): array {
         'id'      => 'eq.' . $teamId,
         'user_id' => 'eq.' . $uid,
     ]);
-    if (!$team) throw new Exception('Equip no trobat', 404);
+    if (!$team) throw new Exception('No se encontró el equipo.', 404);
     $team = $team[0];
 
     $members = Supabase::select('team_pokemon', [
@@ -100,10 +107,10 @@ try {
     // CREATE
     if ($action === 'create' && $method === 'POST') {
         $b = json_body();
-        $name    = trim($b['name'] ?? '');
+        $name    = trim((string)($b['name'] ?? ''));
         $maxSize = (int)($b['max_size'] ?? 6);
-        if ($name === '') throw new Exception('Nom obligatori');
-        if ($maxSize < 1 || $maxSize > 6) throw new Exception('max_size ha d\'estar entre 1 i 6');
+        validate_team_name($name);
+        if ($maxSize < 1 || $maxSize > 6) throw new Exception('El equipo debe tener entre 1 y 6 plazas.');
 
         $rows = Supabase::insert('teams', [[
             'user_id'  => $uid,
@@ -116,7 +123,7 @@ try {
     // GET detalle con miembros + stats
     if ($action === 'get' && $method === 'GET') {
         $teamId = $_GET['id'] ?? '';
-        if (!$teamId) throw new Exception('Falta id');
+        if (!$teamId) throw new Exception('Falta el identificador del equipo.');
         respond(team_with_members($uid, $teamId));
     }
 
@@ -126,16 +133,20 @@ try {
         $teamId  = $b['id'] ?? '';
         $name    = $b['name'] ?? null;
         $maxSize = $b['max_size'] ?? null;
-        if (!$teamId) throw new Exception('Falta id');
+        if (!$teamId) throw new Exception('Falta el identificador del equipo.');
 
         $patch = [];
-        if ($name !== null)    $patch['name']     = trim($name);
+        if ($name !== null) {
+            $name = trim((string)$name);
+            validate_team_name($name);
+            $patch['name'] = $name;
+        }
         if ($maxSize !== null) {
             $maxSize = (int)$maxSize;
-            if ($maxSize < 1 || $maxSize > 6) throw new Exception('max_size ha d\'estar entre 1 i 6');
+            if ($maxSize < 1 || $maxSize > 6) throw new Exception('El equipo debe tener entre 1 y 6 plazas.');
             $patch['max_size'] = $maxSize;
         }
-        if (!$patch) throw new Exception('Res a actualitzar');
+        if (!$patch) throw new Exception('No hay cambios que guardar.');
 
         Supabase::update('teams', $patch, ['id' => 'eq.' . $teamId, 'user_id' => 'eq.' . $uid]);
         respond(['ok' => true]);
@@ -145,7 +156,7 @@ try {
     if ($action === 'delete' && $method === 'DELETE') {
         $b = json_body();
         $teamId = $b['id'] ?? ($_GET['id'] ?? '');
-        if (!$teamId) throw new Exception('Falta id');
+        if (!$teamId) throw new Exception('Falta el identificador del equipo.');
         Supabase::delete('teams', ['id' => 'eq.' . $teamId, 'user_id' => 'eq.' . $uid]);
         respond(['ok' => true]);
     }
@@ -158,22 +169,22 @@ try {
         $slot      = (int)($b['slot'] ?? 0);
         $natureId  = (int)($b['nature_id'] ?? 0);
         if (!$teamId || !$pokemonId || !$slot || !$natureId) {
-            throw new Exception('Falten camps obligatoris (team_id, pokemon_id, slot, nature_id)');
+            throw new Exception('Faltan datos obligatorios para añadir el Pokémon.');
         }
 
         $teamRows = Supabase::select('teams', ['id' => 'eq.' . $teamId, 'user_id' => 'eq.' . $uid]);
-        if (!$teamRows) throw new Exception('Equip no trobat', 404);
+        if (!$teamRows) throw new Exception('No se encontró el equipo.', 404);
         $team = $teamRows[0];
 
         if ($slot < 1 || $slot > (int)$team['max_size']) {
-            throw new Exception("Slot fora de rang (1-" . $team['max_size'] . ")");
+            throw new Exception("La plaza debe estar entre 1 y " . $team['max_size'] . ".");
         }
 
         $pokemonRows = Supabase::select('pokemon_cache', ['pokemon_id' => 'eq.' . $pokemonId]);
-        if (!$pokemonRows) throw new Exception('Pokémon no existeix a la caché', 404);
+        if (!$pokemonRows) throw new Exception('No se encontró el Pokémon. Vuelve a buscarlo e inténtalo de nuevo.', 404);
 
         $natureRows = Supabase::select('natures', ['id' => 'eq.' . $natureId]);
-        if (!$natureRows) throw new Exception('Natura no existeix', 404);
+        if (!$natureRows) throw new Exception('No se encontró la naturaleza seleccionada.', 404);
 
         validate_member_payload($b);
 
@@ -201,15 +212,15 @@ try {
     if ($action === 'update_member' && $method === 'POST') {
         $b = json_body();
         $memberId = $b['id'] ?? '';
-        if (!$memberId) throw new Exception('Falta id');
+        if (!$memberId) throw new Exception('Falta el identificador del Pokémon del equipo.');
 
         // Verifica propiedad
         $rows = Supabase::select('team_pokemon', [
             'id'     => 'eq.' . $memberId,
             'select' => '*,teams!inner(user_id)',
         ]);
-        if (!$rows) throw new Exception('Membre no trobat', 404);
-        if (($rows[0]['teams']['user_id'] ?? null) !== $uid) throw new Exception('No autoritzat', 403);
+        if (!$rows) throw new Exception('No se encontró el Pokémon del equipo.', 404);
+        if (($rows[0]['teams']['user_id'] ?? null) !== $uid) throw new Exception('No tienes permiso para modificar este equipo.', 403);
 
         validate_member_payload($b);
 
@@ -223,7 +234,7 @@ try {
                 if (array_key_exists($k, $b)) $patch[$k] = (int)$b[$k];
             }
         }
-        if (!$patch) throw new Exception('Res a actualitzar');
+        if (!$patch) throw new Exception('No hay cambios que guardar.');
 
         Supabase::update('team_pokemon', $patch, ['id' => 'eq.' . $memberId]);
         respond(['ok' => true]);
@@ -233,20 +244,20 @@ try {
     if ($action === 'remove_member' && $method === 'DELETE') {
         $b = json_body();
         $memberId = $b['id'] ?? ($_GET['id'] ?? '');
-        if (!$memberId) throw new Exception('Falta id');
+        if (!$memberId) throw new Exception('Falta el identificador del Pokémon del equipo.');
 
         $rows = Supabase::select('team_pokemon', [
             'id'     => 'eq.' . $memberId,
             'select' => 'id,teams!inner(user_id)',
         ]);
-        if (!$rows) throw new Exception('Membre no trobat', 404);
-        if (($rows[0]['teams']['user_id'] ?? null) !== $uid) throw new Exception('No autoritzat', 403);
+        if (!$rows) throw new Exception('No se encontró el Pokémon del equipo.', 404);
+        if (($rows[0]['teams']['user_id'] ?? null) !== $uid) throw new Exception('No tienes permiso para modificar este equipo.', 403);
 
         Supabase::delete('team_pokemon', ['id' => 'eq.' . $memberId]);
         respond(['ok' => true]);
     }
 
-    respond(['error' => 'Acció desconeguda'], 400);
+    respond(['error' => 'Esta acción no está disponible.'], 400);
 
 } catch (Throwable $e) {
     $status = $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 500;

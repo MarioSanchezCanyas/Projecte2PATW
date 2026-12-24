@@ -7,17 +7,31 @@ const API = (() => {
     : null;
 
   async function request(path, options = {}) {
-    const res = await fetch(BASE + '/' + path, {
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      ...options,
-    });
+    let res;
+    try {
+      res = await fetch(BASE + '/' + path, {
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        ...options,
+      });
+    } catch (error) {
+      console.error('No se pudo conectar con el servidor:', error);
+      throw new Error('No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.');
+    }
     const text = await res.text();
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch { data = text; }
     if (!res.ok) {
       const msg = (data && data.error) ? data.error : `Error ${res.status}`;
-      const err = new Error(msg); err.status = res.status; throw err;
+      const fallback = res.status >= 500
+        ? 'El servicio no está disponible ahora. Inténtalo de nuevo más tarde.'
+        : 'No se pudo completar la solicitud. Revisa los datos e inténtalo de nuevo.';
+      const message = typeof userFacingError === 'function'
+        ? userFacingError(msg, fallback)
+        : fallback;
+      const err = new Error(message);
+      err.status = res.status;
+      throw err;
     }
     return data;
   }
@@ -46,6 +60,9 @@ const API = (() => {
 
     // PokéAPI (caché vía backend)
     listPokemons: (limit = 20, offset = 0) => request(`pokeapi.php?action=list&limit=${limit}&offset=${offset}`),
+    searchPokemons: (query, limit = 10, offset = 0) => request(
+      `pokeapi.php?action=search&q=${encodeURIComponent(query)}&limit=${limit}&offset=${offset}`
+    ),
     getPokemon:   (id)                     => request(`pokeapi.php?action=detail&id=${encodeURIComponent(id)}`),
     natures:      ()                       => request('pokeapi.php?action=natures'),
     items:        ()                       => request('pokeapi.php?action=items'),

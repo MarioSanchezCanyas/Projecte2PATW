@@ -51,7 +51,10 @@ function map_pokemon_to_cache(array $raw): array {
 
 function list_pokemons(int $limit = 20, int $offset = 0): array {
     $page = pokeapi_get("pokemon?limit={$limit}&offset={$offset}");
-    if (empty($page['results'])) return [];
+    if ($page === null) throw new Exception('No se pudo conectar con el catálogo de Pokémon.');
+    if (empty($page['results'])) {
+        return ['results' => [], 'total' => (int)($page['count'] ?? 0)];
+    }
 
     $ids = [];
     foreach ($page['results'] as $r) {
@@ -59,9 +62,9 @@ function list_pokemons(int $limit = 20, int $offset = 0): array {
             $ids[] = (int)$m[1];
         }
     }
-    if (!$ids) return [];
+    if (!$ids) return ['results' => [], 'total' => (int)($page['count'] ?? 0)];
 
-    $fields = 'pokemon_id,name,sprite_default,sprite_shiny,types,height,weight';
+    $fields = 'pokemon_id,name,sprite_default,sprite_shiny,types,height,weight,base_hp,base_atk,base_def,base_spa,base_spd,base_spe';
     $cached = Supabase::select('pokemon_cache', [
         'pokemon_id' => 'in.(' . implode(',', $ids) . ')',
         'select'     => $fields,
@@ -96,7 +99,39 @@ function list_pokemons(int $limit = 20, int $offset = 0): array {
     foreach ($cachedData as $r) $byId[(int)$r['pokemon_id']] = $r;
     $ordered = [];
     foreach ($ids as $id) if (isset($byId[$id])) $ordered[] = $byId[$id];
-    return $ordered;
+    return ['results' => $ordered, 'total' => (int)($page['count'] ?? count($ordered))];
+}
+
+function search_pokemons(string $query, int $limit = 10, int $offset = 0): array {
+    $query = trim($query);
+    $utf16Query = function_exists('iconv') ? iconv('UTF-8', 'UTF-16LE', $query) : false;
+    $queryLength = $utf16Query === false ? strlen($query) : (int)(strlen($utf16Query) / 2);
+    if ($queryLength > 100) throw new Exception('La búsqueda no puede superar los 100 caracteres.');
+    $query = function_exists('mb_strtolower') ? mb_strtolower($query, 'UTF-8') : strtolower($query);
+    if ($query === '') throw new Exception('Escribe un nombre o número para buscar.');
+
+    $catalog = pokeapi_get('pokemon?limit=2000&offset=0');
+    if ($catalog === null || !isset($catalog['results'])) {
+        throw new Exception('No se pudo conectar con el catálogo de Pokémon.');
+    }
+
+    $matches = [];
+    foreach ($catalog['results'] as $entry) {
+        if (!preg_match('#/pokemon/(\d+)/?$#', $entry['url'] ?? '', $match)) continue;
+        $id = (int)$match[1];
+        $name = (string)($entry['name'] ?? '');
+        $name = function_exists('mb_strtolower') ? mb_strtolower($name, 'UTF-8') : strtolower($name);
+        if (strpos($name, $query) !== false || (ctype_digit($query) && strpos((string)$id, $query) === 0)) {
+            $matches[] = $id;
+        }
+    }
+
+    $total = count($matches);
+    $results = [];
+    foreach (array_slice($matches, $offset, $limit) as $id) {
+        $results[] = get_pokemon($id);
+    }
+    return ['results' => $results, 'total' => $total];
 }
 
 function get_pokemon($idOrName): array {
@@ -106,7 +141,7 @@ function get_pokemon($idOrName): array {
     }
 
     $raw = pokeapi_get('pokemon/' . urlencode((string)$idOrName));
-    if (empty($raw['id'])) throw new Exception('Pokémon no trobat');
+    if (empty($raw['id'])) throw new Exception('No se encontró ese Pokémon. Comprueba el nombre o el número.', 404);
 
     $row = map_pokemon_to_cache($raw);
     Supabase::upsert('pokemon_cache', [$row], 'pokemon_id');
@@ -185,6 +220,13 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
                     max(0, (int)($_GET['offset'] ?? 0))
                 ));
 
+            case 'search':
+                respond(search_pokemons(
+                    (string)($_GET['q'] ?? ''),
+                    max(1, min(50, (int)($_GET['limit'] ?? 10))),
+                    max(0, (int)($_GET['offset'] ?? 0))
+                ));
+
             case 'detail':
                 respond(get_pokemon($_GET['id'] ?? ''));
 
@@ -195,7 +237,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
                 respond(list_items());
 
             default:
-                respond(['error' => 'Acció desconeguda. Usa ?action=list|detail|natures|items'], 400);
+                respond(['error' => 'Esta acción no está disponible.'], 400);
         }
     } catch (Throwable $e) {
         respond(['error' => $e->getMessage()], 500);
