@@ -9,30 +9,6 @@ const FavoritesState = {
 
 async function renderFavorites(app) {
   app.innerHTML = `
-<<<<<<< HEAD
-    <section class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <p class="text-primary text-xs font-bold tracking-widest mb-1">TU COLECCIÓN</p>
-        <h1 class="text-2xl md:text-3xl font-extrabold">Pokémon favoritos</h1>
-        <p class="text-gray-500 text-sm mt-1">Consulta tus Pokémon y descubre nuevos para añadir.</p>
-      </div>
-      <button id="open-add-favorite" type="button"
-              class="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark">
-        <i class="fa-solid fa-plus"></i> Añadir Pokémon favorito
-      </button>
-    </section>
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div class="lg:col-span-2">
-        <div id="fav-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"></div>
-      </div>
-      <aside id="fav-detail-panel" class="lg:block">
-        <div class="rounded-2xl border border-gray-100 bg-white p-6 text-center text-gray-400 sticky top-24">
-          <i class="fa-solid fa-hand-pointer text-2xl mb-2"></i>
-          <p class="text-sm">Selecciona un Pokémon para ver sus datos</p>
-        </div>
-      </aside>
-    </div>
-=======
     <section class="mb-4">
       <p class="text-primary text-xs font-bold tracking-widest mb-1">TU COLECCIÓN</p>
       <h1 class="text-2xl md:text-3xl font-extrabold">Pokémon favoritos</h1>
@@ -45,7 +21,6 @@ async function renderFavorites(app) {
     </div>
     <div id="fav-grid" class="favorites-grid" aria-live="polite"></div>
     <nav id="fav-pager" class="flex items-center justify-center gap-2 mt-6" aria-label="Páginas de favoritos"></nav>
->>>>>>> pere
   `;
 
   document.getElementById('open-add-favorite').addEventListener('click', openFavoritePicker);
@@ -58,16 +33,10 @@ async function loadFavorites(app) {
 
   try {
     const favs = await API.listFavorites();
-<<<<<<< HEAD
-    FavoritesState.items = favs || [];
-    State.favoritesRaw = favs || [];
-    State.favorites = new Set((favs || []).map(f => f.pokemon_id));
-=======
     if (!Array.isArray(favs)) throw new Error('El servicio de favoritos devolvió una respuesta no válida.');
     State.favoritesRaw = favs;
     State.favorites = new Set(favs.map(f => f.pokemon_id));
     await refreshFavorites();
->>>>>>> pere
 
     if (!FavoritesState.items.length) {
       grid.innerHTML = `<div class="col-span-full rounded-2xl border border-dashed border-gray-300 py-16 text-center text-gray-400">
@@ -79,9 +48,6 @@ async function loadFavorites(app) {
       return;
     }
 
-<<<<<<< HEAD
-    renderFavoriteGrid(app);
-=======
     let page = 1;
     const pageSize = 10;
 
@@ -138,7 +104,6 @@ async function loadFavorites(app) {
 
     document.getElementById('fav-search').addEventListener('input', () => { page = 1; renderPage(); });
     renderPage();
->>>>>>> pere
   } catch (err) {
     grid.innerHTML = '<div class="col-span-full text-red-800 text-center py-6" role="alert"></div>';
     grid.firstElementChild.textContent = userFacingError(err, 'No se pudieron cargar los favoritos.');

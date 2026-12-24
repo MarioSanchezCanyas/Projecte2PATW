@@ -171,9 +171,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (State.user) await refreshFavorites();
   syncAppShell();
 
-<<<<<<< HEAD
-  const closeLogoutConfirm = () => {
-=======
   // Búsqueda global redirige a pokedex
   document.getElementById('global-search')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
@@ -183,7 +180,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   const closeLogoutConfirm = (restoreFocus = false) => {
->>>>>>> pere
     document.getElementById('logout-confirm')?.classList.add('hidden');
     document.getElementById('user-menu')?.setAttribute('aria-expanded', 'false');
     if (restoreFocus) document.getElementById('user-menu')?.focus();

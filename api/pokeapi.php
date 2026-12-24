@@ -64,11 +64,7 @@ function list_pokemons(int $limit = 20, int $offset = 0): array {
     }
     if (!$ids) return ['results' => [], 'total' => (int)($page['count'] ?? 0)];
 
-<<<<<<< HEAD
-    $fields = 'pokemon_id,name,sprite_default,sprite_shiny,types,abilities,base_hp,base_atk,base_def,base_spa,base_spd,base_spe,height,weight';
-=======
     $fields = 'pokemon_id,name,sprite_default,sprite_shiny,types,height,weight,base_hp,base_atk,base_def,base_spa,base_spd,base_spe';
->>>>>>> pere
     $cached = Supabase::select('pokemon_cache', [
         'pokemon_id' => 'in.(' . implode(',', $ids) . ')',
         'select'     => $fields,

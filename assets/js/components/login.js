@@ -96,19 +96,9 @@ function renderLogin(app) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-<<<<<<< HEAD
-    clearAuthError('login-error');
-    const email = String(fd.get('email') || '').trim();
-    const password = String(fd.get('password') || '');
-    if (!email) return showAuthError('login-error', 'AUTH-110', 'Introduce tu correo electrónico');
-    if (!e.target.elements.email.checkValidity()) return showAuthError('login-error', 'AUTH-101', 'El correo electrónico no tiene un formato válido');
-    if (!password) return showAuthError('login-error', 'AUTH-111', 'Introduce tu contraseña');
-    if (password.length < 6) return showAuthError('login-error', 'AUTH-102', 'La contraseña debe tener al menos 6 caracteres');
-=======
     const submitButton = form.querySelector('[type="submit"]');
     submitButton.disabled = true;
     submitButton.textContent = 'Comprobando…';
->>>>>>> pere
     try {
       const result = await API.login(email, password);
       State.user = result.user || { email: fd.get('email') };
@@ -117,17 +107,12 @@ function renderLogin(app) {
       location.hash = '#/pokedex';
       if (typeof syncAppShell === 'function') syncAppShell();
     } catch (err) {
-<<<<<<< HEAD
-      showAuthError('login-error', err.code || 'AUTH-500', err.message || 'No se pudo iniciar sesión');
-      toast(err.message, 'error');
-=======
       errorMessage.textContent = userFacingError(err, 'No se pudo iniciar sesión. Revisa tus datos e inténtalo de nuevo.');
       errorMessage.classList.remove('hidden');
       errorMessage.focus();
     } finally {
       submitButton.disabled = false;
       submitButton.textContent = 'Iniciar sesión';
->>>>>>> pere
     }
   });
 
@@ -145,15 +130,9 @@ function renderLogin(app) {
       const { error } = await API.oauthLogin();
       if (error) throw error;
     } catch (err) {
-<<<<<<< HEAD
-      const code = typeof err.code === 'string' && err.code.startsWith('AUTH-') ? err.code : 'AUTH-109';
-      showAuthError('login-error', code, err.message || 'No se pudo iniciar OAuth con Google');
-      toast(err.message || 'No se pudo iniciar OAuth con Google', 'error');
-=======
       console.error('No se pudo iniciar sesión con Google:', err);
       errorMessage.textContent = 'No se pudo iniciar sesión con Google. Inténtalo de nuevo o usa tu correo y contraseña.';
       errorMessage.classList.remove('hidden');
->>>>>>> pere
       button.disabled = false;
       label.textContent = 'Continuar con Google';
     }
@@ -231,26 +210,6 @@ function showRegister() {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-<<<<<<< HEAD
-    clearAuthError('register-error');
-    const username = String(fd.get('username') || '').trim();
-    const email = String(fd.get('email') || '').trim();
-    const password = String(fd.get('password') || '');
-    if (username.length < 3) return showAuthError('register-error', 'AUTH-100', 'El nombre de entrenador debe tener al menos 3 caracteres');
-    if (!email) return showAuthError('register-error', 'AUTH-110', 'Introduce tu correo electrónico');
-    if (!e.target.elements.email.checkValidity()) return showAuthError('register-error', 'AUTH-101', 'El correo electrónico no tiene un formato válido');
-    if (password.length < 6) return showAuthError('register-error', 'AUTH-102', 'La contraseña debe tener al menos 6 caracteres');
-    try {
-      await API.register(username, email, password);
-      const result = await API.login(email, password);
-      State.user = result.user || { email, username };
-      if (typeof refreshFavorites === 'function') await refreshFavorites();
-      location.hash = '#/pokedex';
-      if (typeof syncAppShell === 'function') syncAppShell();
-    } catch (err) {
-      showAuthError('register-error', err.code || 'AUTH-500', err.message || 'No se pudo crear la cuenta');
-      toast(err.message, 'error');
-=======
     const submitButton = form.querySelector('[type="submit"]');
     submitButton.disabled = true;
     submitButton.textContent = 'Creando cuenta…';
@@ -269,7 +228,6 @@ function showRegister() {
     } finally {
       submitButton.disabled = false;
       submitButton.textContent = 'Crear cuenta';
->>>>>>> pere
     }
   });
 

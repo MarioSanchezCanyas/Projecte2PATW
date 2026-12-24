@@ -4,23 +4,6 @@ const PokedexState = {
   offset: 0,
   limit: 20,
   selected: null,
-<<<<<<< HEAD
-  search: '',
-  type1: '',
-  type2: '',
-  ability: '',
-  stat: '',
-  statMin: '',
-  statMax: '',
-};
-
-const TYPE_OPTIONS = [
-  ['normal','Normal'],['fire','Fuego'],['water','Agua'],['electric','Eléctrico'],
-  ['grass','Planta'],['ice','Hielo'],['fighting','Lucha'],['poison','Veneno'],
-  ['ground','Tierra'],['flying','Volador'],['psychic','Psíquico'],['bug','Bicho'],
-  ['rock','Roca'],['ghost','Fantasma'],['dragon','Dragón'],['dark','Siniestro'],
-  ['steel','Acero'],['fairy','Hada']
-=======
   filterType: null,
   statFilters: {},
   search: '',
@@ -31,7 +14,6 @@ const TYPE_FILTERS = ['Todos','Fuego','Agua','Planta','Eléctrico','Dragón','Fa
 const STAT_FILTERS = [
   ['base_hp', 'PS'], ['base_atk', 'Ataque'], ['base_def', 'Defensa'],
   ['base_spa', 'Ataque especial'], ['base_spd', 'Defensa especial'], ['base_spe', 'Velocidad']
->>>>>>> pere
 ];
 const TYPE_MAP = {
   normal:'normal', fire:'Fuego', water:'Agua', electric:'Eléctrico',
@@ -95,87 +77,6 @@ async function renderPokedex(app, query) {
   const selectedType = PokedexState.filterType || 'Todos';
 
   app.innerHTML = `
-<<<<<<< HEAD
-    <section class="mb-6 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-      <div>
-        <p class="text-primary text-xs font-bold tracking-widest mb-1">EXPLORA Y DESCUBRE</p>
-        <h1 class="text-2xl md:text-3xl font-extrabold">Pokédex Nacional</h1>
-        <p class="text-gray-500 text-sm mt-1">Encuentra Pokémon y consulta toda su información competitiva.</p>
-      </div>
-      <div class="bg-white rounded-xl px-4 py-3 border border-gray-100 w-full md:w-64">
-        <div class="flex items-baseline justify-between mb-1">
-          <span class="font-extrabold text-lg">1.025</span>
-          <span class="text-[11px] text-gray-400">Pokémon registrados</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="mb-6 rounded-xl border border-gray-100 bg-white p-4 md:p-5">
-      <label for="pokedex-search" class="block text-xs font-semibold text-gray-600 mb-1">Buscar Pokémon</label>
-      <form id="pokedex-search-form" class="flex gap-2">
-        <div class="relative flex-1">
-          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-          <input id="pokedex-search" type="search" value="${escapeHtml(q)}" placeholder="Nombre exacto o número, por ejemplo Pikachu o 25"
-                 class="w-full pl-9 pr-3 py-2.5 rounded-lg bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
-        </div>
-        <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark">Buscar</button>
-      </form>
-      <details class="mt-4">
-        <summary class="cursor-pointer text-sm font-semibold text-navy">Filtros avanzados</summary>
-        <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <label class="text-xs font-semibold text-gray-600">
-            Tipo 1
-            <select id="filter-type1" class="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-normal">
-              <option value="">Cualquier tipo</option>
-              ${TYPE_OPTIONS.map(([slug, label]) => `<option value="${slug}">${label}</option>`).join('')}
-            </select>
-          </label>
-          <label class="text-xs font-semibold text-gray-600">
-            Tipo 2
-            <select id="filter-type2" class="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-normal">
-              <option value="">Cualquier tipo</option>
-              ${TYPE_OPTIONS.map(([slug, label]) => `<option value="${slug}">${label}</option>`).join('')}
-            </select>
-          </label>
-          <label class="text-xs font-semibold text-gray-600">
-            Habilidad
-            <input id="filter-ability" type="search" placeholder="Ej. static"
-                   class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm font-normal" />
-          </label>
-          <label class="text-xs font-semibold text-gray-600">
-            Estadística
-            <select id="filter-stat" class="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-normal">
-              <option value="">Sin filtro</option>
-              ${STAT_OPTIONS.map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}
-            </select>
-          </label>
-          <label class="text-xs font-semibold text-gray-600">
-            Mínimo
-            <input id="filter-stat-min" type="number" min="0" placeholder="0"
-                   class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm font-normal" />
-          </label>
-          <label class="text-xs font-semibold text-gray-600">
-            Máximo
-            <input id="filter-stat-max" type="number" min="0" placeholder="255"
-                   class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm font-normal" />
-          </label>
-        </div>
-      </details>
-      <div class="mt-4 flex items-center justify-between gap-3">
-        <p id="filter-count" class="text-xs text-gray-500" aria-live="polite"></p>
-        <button id="clear-filters" class="text-primary text-xs font-semibold whitespace-nowrap">Limpiar filtros</button>
-      </div>
-    </section>
-
-    <div id="pokedex-layout" class="grid grid-cols-1 gap-6">
-      <div id="pokedex-main">
-        <div id="pokemon-grid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3"></div>
-        <div id="pager" class="flex items-center justify-center gap-2 mt-6"></div>
-      </div>
-      <aside id="detail-panel" class="hidden">
-        <div class="bg-white rounded-2xl p-6 border border-gray-100 sticky top-24 text-center text-gray-400">
-          <i class="fa-solid fa-hand-pointer text-2xl mb-2"></i>
-=======
     <form id="pokedex-search-form" class="mb-4 flex max-w-xl gap-2">
       <div class="flex-1">
         <label for="pokedex-search" class="block text-sm font-semibold text-gray-700 mb-1">Buscar Pokémon por nombre o número</label>
@@ -221,80 +122,12 @@ async function renderPokedex(app, query) {
       <aside id="detail-panel" class="detail-panel" aria-live="polite" aria-label="Detalles del Pokémon seleccionado">
         <div class="bg-white rounded-lg p-5 border border-gray-200 text-center text-gray-400">
           <i class="fa-solid fa-hand-pointer text-xl mb-2"></i>
->>>>>>> pere
           <p class="text-sm">Selecciona un Pokémon para ver sus estadísticas base</p>
         </div>
       </aside>
     </div>
   `;
 
-<<<<<<< HEAD
-  const filterInputs = {
-    'pokedex-search': ['search', true],
-    'filter-type1': ['type1', false],
-    'filter-type2': ['type2', false],
-    'filter-ability': ['ability', true],
-    'filter-stat': ['stat', false],
-    'filter-stat-min': ['statMin', false],
-    'filter-stat-max': ['statMax', false],
-  };
-  Object.entries(filterInputs).forEach(([id, [stateKey, resetPage]]) => {
-    const input = document.getElementById(id);
-    if (stateKey !== 'search') input.value = PokedexState[stateKey];
-    input.addEventListener(stateKey === 'search' || stateKey === 'ability' ? 'input' : 'change', () => {
-      PokedexState[stateKey] = input.value;
-      const needsReload = resetPage && PokedexState.offset !== 0;
-      if (resetPage) PokedexState.offset = 0;
-      if (needsReload) loadPokemons();
-      else applyPokedexFilters();
-    });
-  });
-
-  document.getElementById('pokedex-search-form').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    await searchPokemon();
-  });
-
-  document.getElementById('clear-filters').addEventListener('click', () => {
-    const needsReload = PokedexState.offset !== 0 || PokedexState.search !== '';
-    Object.assign(PokedexState, {
-      search: '', type1: '', type2: '', ability: '', stat: '', statMin: '', statMax: ''
-    });
-    PokedexState.offset = 0;
-    Object.keys(filterInputs).forEach(id => {
-      document.getElementById(id).value = '';
-    });
-    if (needsReload || !PokedexState.sourceItems.length) loadPokemons();
-    else applyPokedexFilters();
-  });
-
-  if (q) await searchPokemon();
-  else await loadPokemons();
-}
-
-async function searchPokemon() {
-  const search = document.getElementById('pokedex-search').value.trim();
-  PokedexState.search = search;
-  PokedexState.offset = 0;
-  if (!search) {
-    await loadPokemons();
-    return;
-  }
-
-  const grid = document.getElementById('pokemon-grid');
-  grid.innerHTML = '<div class="col-span-full text-center py-10 text-gray-400">Buscando…</div>';
-  try {
-    const identifier = search.replace(/^#/, '');
-    const query = /^\d+$/.test(identifier) ? String(Number(identifier)) : identifier;
-    const pokemon = await API.getPokemon(query);
-    PokedexState.sourceItems = [pokemon];
-    applyPokedexFilters(false);
-  } catch (err) {
-    PokedexState.sourceItems = [];
-    applyPokedexFilters(false);
-    toast(err.message || 'No se pudo completar la búsqueda', 'error');
-  }
-=======
   document.getElementById('pokedex-search').value = q;
   document.getElementById('pokedex-search-form').addEventListener('submit', event => {
     event.preventDefault();
@@ -357,7 +190,6 @@ async function searchPokemon() {
   });
 
   await loadPokemons();
->>>>>>> pere
 }
 async function loadPokemons() {
   const grid = document.getElementById('pokemon-grid');
@@ -376,21 +208,6 @@ async function loadPokemons() {
     }
     PokedexState.totalCount = Number(response.total) || 0;
 
-<<<<<<< HEAD
-    PokedexState.sourceItems = res;
-    applyPokedexFilters(res.length === PokedexState.limit);
-  } catch (err) {
-    grid.innerHTML = `<div class="col-span-full text-red-500 text-center py-6">${escapeHtml(err.message)}</div>`;
-  }
-}
-
-function applyPokedexFilters(hasMore = PokedexState.sourceItems.length === PokedexState.limit) {
-  PokedexState.items = filterPokemon(PokedexState.sourceItems);
-  renderGrid();
-  renderPager(hasMore);
-  const count = document.getElementById('filter-count');
-  if (count) count.textContent = `${PokedexState.items.length} Pokémon en esta página coinciden con los filtros`;
-=======
     let filtered = res;
 
     if (PokedexState.filterType) {
@@ -451,7 +268,6 @@ function resetDetailPanel() {
   const panel = document.getElementById('detail-panel');
   if (!panel) return;
   panel.innerHTML = '<div class="bg-white rounded-lg p-5 border border-gray-200 text-center text-gray-600"><p class="text-sm">Selecciona un Pokémon para ver sus estadísticas base</p></div>';
->>>>>>> pere
 }
 
 function renderGrid() {
@@ -567,8 +383,8 @@ async function showDetail(id) {
     const p = await API.getPokemon(id);
     if (panel !== document.getElementById('detail-panel')) return;
     PokedexState.selected = p;
-    document.getElementById('pokedex-layout').classList.add('lg:grid-cols-3');
-    document.getElementById('pokedex-main').classList.add('lg:col-span-2');
+    document.getElementById('pokedex-layout')?.classList.add('lg:grid-cols-3');
+    document.getElementById('pokedex-main')?.classList.add('lg:col-span-2');
     panel.classList.remove('hidden');
     renderGrid();
     if (restoreCardFocus) document.querySelector(`[data-detail="${id}"]`)?.focus({ preventScroll: true });

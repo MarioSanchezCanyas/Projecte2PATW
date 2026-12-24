@@ -14,28 +14,15 @@ const API = (() => {
         headers: { 'Content-Type': 'application/json' },
         ...options,
       });
-<<<<<<< HEAD
-    } catch {
-      const err = new Error('No se pudo conectar con el servidor');
-      err.code = 'API-001';
-      err.status = 0;
-      throw err;
-=======
     } catch (error) {
       console.error('No se pudo conectar con el servidor:', error);
       throw new Error('No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.');
->>>>>>> pere
     }
     const text = await res.text();
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch { data = text; }
     if (!res.ok) {
       const msg = (data && data.error) ? data.error : `Error ${res.status}`;
-<<<<<<< HEAD
-      const err = new Error(msg);
-      err.status = res.status;
-      err.code = (data && data.code) ? data.code : `API-${res.status}`;
-=======
       const fallback = res.status >= 500
         ? 'El servicio no está disponible ahora. Inténtalo de nuevo más tarde.'
         : 'No se pudo completar la solicitud. Revisa los datos e inténtalo de nuevo.';
@@ -44,7 +31,6 @@ const API = (() => {
         : fallback;
       const err = new Error(message);
       err.status = res.status;
->>>>>>> pere
       throw err;
     }
     return data;
