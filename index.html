@@ -18,7 +18,7 @@
       theme: {
         extend: {
           colors: {
-            primary: { DEFAULT: '#DC2626', dark: '#B91C1C' },
+            primary: { DEFAULT: '#B91C1C', dark: '#991B1B' },
             navy:    '#1E293B'
           },
           fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
@@ -61,9 +61,15 @@
         Favoritos
         <span id="fav-badge" class="hidden ml-2 bg-gray-100 text-gray-600 text-[10px] font-bold rounded-full px-2 py-0.5">0</span>
       </a>
-      <button type="button" data-theme-toggle class="ml-2 flex h-10 w-10 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100"
-              aria-label="Cambiar a modo claro" title="Cambiar a modo claro">
-        <i class="fa-solid fa-sun" aria-hidden="true"></i>
+      <button type="button" data-theme-toggle role="switch" aria-checked="true"
+              class="theme-switch ml-2" aria-label="Modo oscuro activado" title="Modo oscuro activado">
+        <span class="theme-switch-track" aria-hidden="true">
+          <span class="theme-switch-thumb">
+            <i class="fa-solid fa-moon theme-switch-moon"></i>
+            <i class="fa-solid fa-sun theme-switch-sun"></i>
+          </span>
+        </span>
+        <span class="theme-switch-label" aria-hidden="true">DARK MODE</span>
       </button>
     </nav>
 
@@ -108,8 +114,15 @@
       <i class="fa-solid fa-heart"></i><span>Favoritos</span>
       <span id="fav-badge-m" class="hidden absolute top-1 right-1/4 bg-primary text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center">0</span>
     </a>
-    <button type="button" data-theme-toggle class="mobile-nav-item" aria-label="Cambiar a modo claro" title="Cambiar a modo claro">
-      <i class="fa-solid fa-sun" aria-hidden="true"></i><span>Tema</span>
+    <button type="button" data-theme-toggle role="switch" aria-checked="true"
+            class="mobile-nav-item theme-switch-mobile" aria-label="Modo oscuro activado" title="Modo oscuro activado">
+      <span class="theme-switch-track" aria-hidden="true">
+        <span class="theme-switch-thumb">
+          <i class="fa-solid fa-moon theme-switch-moon"></i>
+          <i class="fa-solid fa-sun theme-switch-sun"></i>
+        </span>
+      </span>
+      <span class="theme-switch-label" aria-hidden="true">DARK MODE</span>
     </button>
   </nav>
 

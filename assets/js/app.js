@@ -114,15 +114,12 @@ window.syncAppShell = syncAppShell;
 function updateThemeToggles() {
   const isDark = document.documentElement.dataset.theme !== 'light';
   document.querySelectorAll('[data-theme-toggle]').forEach(button => {
-    button.setAttribute('aria-label', isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
-    button.setAttribute('title', isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
-    button.setAttribute('aria-pressed', String(isDark));
-    button.innerHTML = isDark
-      ? '<i class="fa-solid fa-sun" aria-hidden="true"></i>'
-      : '<i class="fa-solid fa-moon" aria-hidden="true"></i>';
-    if (button.classList.contains('mobile-nav-item')) {
-      button.insertAdjacentHTML('beforeend', `<span>${isDark ? 'Claro' : 'Oscuro'}</span>`);
-    }
+    const label = isDark ? 'Modo oscuro activado' : 'Modo claro activado';
+    const visibleLabel = button.querySelector('.theme-switch-label');
+    button.setAttribute('aria-label', label);
+    button.setAttribute('title', label);
+    button.setAttribute('aria-checked', String(isDark));
+    if (visibleLabel) visibleLabel.textContent = isDark ? 'DARK MODE' : 'LIGHT MODE';
   });
 }
 
