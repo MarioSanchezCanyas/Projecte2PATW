@@ -93,7 +93,6 @@ create table public.team_pokemon (
   nature_id      int  not null references public.natures(id) on delete restrict,
   held_item_id   int  references public.items_cache(item_id) on delete set null,
   is_shiny       boolean not null default false,
-  moves          jsonb not null default '[]'::jsonb,
 
   iv_hp   int not null default 31 check (iv_hp  between 0 and 31),
   iv_atk  int not null default 31 check (iv_atk between 0 and 31),
@@ -113,13 +112,6 @@ create table public.team_pokemon (
   updated_at  timestamptz not null default now(),
 
   unique (team_id, slot),
-
-  constraint team_pokemon_moves_valid check (
-    case
-      when jsonb_typeof(moves) = 'array' then jsonb_array_length(moves) <= 4
-      else false
-    end
-  ),
 
   -- Suma total de EVs ≤ 510
   constraint ev_total_max check (

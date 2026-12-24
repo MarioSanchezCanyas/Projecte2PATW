@@ -203,15 +203,6 @@ html[data-theme="light"] .theme-switch-thumb { transform: translateX(20px); colo
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 1rem;
 }
-.team-moveset {
-  background-color: #EAF3FF;
-  border-color: #60A5FA;
-  color: #1E293B;
-}
-.team-moveset-heading { color: #1D4ED8; }
-.team-move-row { background-color: #fff; }
-.team-move-number { background-color: #BFDBFE; color: #1E3A8A; }
-.team-move-empty { color: #64748B; }
 .team-build-panel,
 .team-stats-panel { background-color: #F8FAFC; }
 @media (max-width: 767px) {
@@ -383,15 +374,6 @@ html[data-theme="dark"] .filter-chip[aria-pressed="true"] {
   border-color: #CBD5E1 !important;
   color: #fff !important;
 }
-html[data-theme="dark"] .team-moveset {
-  background-color: #1E3A5F;
-  border-color: #60A5FA;
-  color: #F1F5F9;
-}
-html[data-theme="dark"] .team-moveset-heading { color: #BFDBFE; }
-html[data-theme="dark"] .team-move-row { background-color: #294766; }
-html[data-theme="dark"] .team-move-number { background-color: #2563EB; color: #fff; }
-html[data-theme="dark"] .team-move-empty { color: #CBD5E1; }
 html[data-theme="dark"] .team-build-panel,
 html[data-theme="dark"] .team-stats-panel {
   background-color: #1C2736;

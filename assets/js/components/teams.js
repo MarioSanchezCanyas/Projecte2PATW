@@ -241,10 +241,6 @@ async function openTeamDetail(teamId) {
   location.hash = '#/team?id=' + teamId;
 }
 
-function formatMoveName(move) {
-  return String(move || '').split('-').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
-}
-
 function renderNatureName(nature) {
   if (!nature?.name) return 'Sin naturaleza';
   const statNames = {
@@ -322,7 +318,6 @@ async function renderTeamDetail(app, teamId, editMode = false) {
       const stats = m.final_stats || {};
       const heldItem = m.items_cache || null;
       const heldItemImage = safeImageUrl(heldItem?.image);
-      const moves = Array.isArray(m.moves) ? m.moves : [];
       const evs = [
         ['HP', m.ev_hp], ['Atk', m.ev_atk], ['Def', m.ev_def],
         ['SpA', m.ev_spa], ['SpD', m.ev_spd], ['Spe', m.ev_spe],
@@ -349,17 +344,6 @@ async function renderTeamDetail(app, teamId, editMode = false) {
             ` : ''}
           </div>
           <div class="team-member-layout mt-4">
-            <section class="team-moveset rounded-xl border-2 p-4" aria-label="Moveset de ${escapeHtml(p.name || 'Pokémon')}">
-              <h3 class="team-moveset-heading text-xs font-extrabold tracking-widest mb-3">MOVESET</h3>
-              <ol class="grid grid-cols-1 gap-2">
-                ${[0, 1, 2, 3].map(index => `
-                  <li class="team-move-row flex items-center gap-3 rounded-lg px-3 py-2">
-                    <span class="team-move-number flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold">${index + 1}</span>
-                    <span class="text-sm font-bold">${moves[index] ? escapeHtml(formatMoveName(moves[index])) : '<span class="team-move-empty font-medium">Sin configurar</span>'}</span>
-                  </li>
-                `).join('')}
-              </ol>
-            </section>
             <div class="space-y-3">
               <section class="team-build-panel rounded-xl border border-gray-200 p-3">
                 <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide">Naturaleza</h3>
@@ -371,13 +355,13 @@ async function renderTeamDetail(app, teamId, editMode = false) {
                   ${evs.map(([label, value]) => `<div class="flex justify-between gap-1 text-xs"><span class="text-gray-500">${label}</span><strong>${Number(value) || 0}</strong></div>`).join('')}
                 </div>
               </section>
-              <section class="team-stats-panel rounded-xl border border-gray-200 p-3">
-                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Stats finales · Nv. ${Number(m.level) || 50}</h3>
-                <div class="grid grid-cols-3 gap-x-2 gap-y-1">
-                  ${finalStats.map(([label, value]) => `<div class="flex justify-between gap-1 text-xs"><span class="text-gray-500">${label}</span><strong>${value ?? '-'}</strong></div>`).join('')}
-                </div>
-              </section>
             </div>
+            <section class="team-stats-panel rounded-xl border border-gray-200 p-3">
+              <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Stats finales · Nv. ${Number(m.level) || 50}</h3>
+              <div class="grid grid-cols-3 gap-x-2 gap-y-1">
+                ${finalStats.map(([label, value]) => `<div class="flex justify-between gap-1 text-xs"><span class="text-gray-500">${label}</span><strong>${value ?? '-'}</strong></div>`).join('')}
+              </div>
+            </section>
           </div>
           ${heldItem ? `
             <div class="mt-3 flex items-start gap-3 rounded-lg bg-gray-50 p-3">
@@ -582,16 +566,15 @@ async function openConfigMemberModal(teamId, pokemonId, slot, member = null, onS
   let natures;
   let items;
   let pokemon;
-  let moves;
   try {
-    [natures, items, pokemon, moves] = await Promise.all([
-      API.natures(), API.items(), API.getPokemon(pokemonId), API.pokemonMoves(pokemonId)
+    [natures, items, pokemon] = await Promise.all([
+      API.natures(), API.items(), API.getPokemon(pokemonId)
     ]);
   } catch (error) {
     toast(userFacingError(error, 'No se pudo cargar la configuración del Pokémon.'), 'error');
     return;
   }
-  if (!pokemon || !Array.isArray(natures) || natures.length === 0 || !Array.isArray(items) || !Array.isArray(moves)) {
+  if (!pokemon || !Array.isArray(natures) || natures.length === 0 || !Array.isArray(items)) {
     toast('No están disponibles los datos necesarios para configurar este Pokémon.', 'error');
     return;
   }
@@ -631,23 +614,6 @@ async function openConfigMemberModal(teamId, pokemonId, slot, member = null, onS
             </div>
           </div>
         </div>
-
-        <section class="team-moveset rounded-xl border-2 p-4" aria-labelledby="config-moveset-title">
-          <h3 id="config-moveset-title" class="team-moveset-heading text-sm font-extrabold tracking-wide mb-1">Moveset · hasta 4 movimientos</h3>
-          <p class="text-xs mb-3">Elige movimientos disponibles para este Pokémon; no se pueden repetir.</p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            ${[0, 1, 2, 3].map(index => `
-              <div>
-                <label for="config-move-${index + 1}" class="block text-xs font-semibold mb-1">Movimiento ${index + 1}</label>
-                <select id="config-move-${index + 1}" name="moves" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">
-                  <option value="">Sin configurar</option>
-                  ${moves.map(move => `<option value="${escapeHtml(move)}" ${member?.moves?.[index] === move ? 'selected' : ''}>${escapeHtml(formatMoveName(move))}</option>`).join('')}
-                </select>
-              </div>
-            `).join('')}
-          </div>
-          <p id="move-validation" class="mt-2 text-sm text-red-800" role="alert" aria-live="assertive"></p>
-        </section>
 
         <div class="grid grid-cols-6 gap-2">
           ${['hp','atk','def','spa','spd','spe'].map(s => `
@@ -810,8 +776,6 @@ async function openConfigMemberModal(teamId, pokemonId, slot, member = null, onS
   const ivInputs = wrap.querySelectorAll('input[name^="iv_"]');
   const totalDisplay = wrap.querySelector('#ev-total-display');
   const evValidation = wrap.querySelector('#ev-validation');
-  const moveInputs = [...wrap.querySelectorAll('select[name="moves"]')];
-  const moveValidation = wrap.querySelector('#move-validation');
 
   function updateEvTotal() {
     const total = [...evInputs].reduce((sum, input) => sum + (Number(input.value) || 0), 0);
@@ -850,7 +814,6 @@ async function openConfigMemberModal(teamId, pokemonId, slot, member = null, onS
   evInputs.forEach(input => setupInput(input, 252, true));
   ivInputs.forEach(input => setupInput(input, 31, false));
   updateEvTotal();
-  moveInputs.forEach(input => input.addEventListener('change', () => { moveValidation.textContent = ''; }));
 
   wrap.querySelector('#cfg-form').onsubmit = async (e) => {
     e.preventDefault();
@@ -858,13 +821,6 @@ async function openConfigMemberModal(teamId, pokemonId, slot, member = null, onS
     const invalidInput = e.target.querySelector('input:invalid');
     if (invalidInput) {
       invalidInput.reportValidity();
-      return;
-    }
-
-    const selectedMoves = fd.getAll('moves').filter(Boolean);
-    if (new Set(selectedMoves).size !== selectedMoves.length) {
-      moveValidation.textContent = 'No puedes seleccionar el mismo movimiento más de una vez.';
-      moveInputs.find(input => selectedMoves.filter(move => move === input.value).length > 1)?.focus();
       return;
     }
 
@@ -879,10 +835,8 @@ async function openConfigMemberModal(teamId, pokemonId, slot, member = null, onS
       ? { id: member.id }
       : { team_id: teamId, pokemon_id: pokemonId, slot, level: 50 };
     for (const [k, v] of fd.entries()) {
-      if (k === 'moves') continue;
       payload[k] = v === '' ? null : (isNaN(Number(v)) ? v : Number(v));
     }
-    payload.moves = selectedMoves;
     
     try {
       if (member) await API.updateMember(payload);

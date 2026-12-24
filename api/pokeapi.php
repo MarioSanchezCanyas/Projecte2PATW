@@ -212,24 +212,6 @@ function list_natures(): array {
     ]);
 }
 
-function list_pokemon_moves(int $pokemonId): array {
-    if ($pokemonId < 1) throw new Exception('El identificador del Pokémon no es válido.', 400);
-
-    $raw = pokeapi_get('pokemon/' . $pokemonId);
-    if (empty($raw['id']) || !isset($raw['moves']) || !is_array($raw['moves'])) {
-        throw new Exception('No se pudieron cargar los movimientos de este Pokémon.', 502);
-    }
-
-    $moves = [];
-    foreach ($raw['moves'] as $entry) {
-        $name = $entry['move']['name'] ?? '';
-        if (is_string($name) && preg_match('/^[a-z0-9-]{1,60}$/', $name)) $moves[] = $name;
-    }
-    $moves = array_values(array_unique($moves));
-    sort($moves, SORT_NATURAL);
-    return $moves;
-}
-
 function list_items(): array {
     $cached = Supabase::select('items_cache', [
         'select' => 'item_id,name,image,description',
@@ -325,9 +307,6 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
 
             case 'detail':
                 respond(get_pokemon($_GET['id'] ?? ''));
-
-            case 'moves':
-                respond(list_pokemon_moves((int)($_GET['id'] ?? 0)));
 
             case 'natures':
                 respond(list_natures());

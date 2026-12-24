@@ -66,7 +66,6 @@ const API = (() => {
       `pokeapi.php?action=search&q=${encodeURIComponent(query)}&limit=${limit}&offset=${offset}&type=${encodeURIComponent(type)}`
     ),
     getPokemon:   (id)                     => request(`pokeapi.php?action=detail&id=${encodeURIComponent(id)}`),
-    pokemonMoves: (id)                     => request(`pokeapi.php?action=moves&id=${encodeURIComponent(id)}`),
     natures:      ()                       => request('pokeapi.php?action=natures'),
     items:        ()                       => request('pokeapi.php?action=items'),
     getItem:      (id)                     => request(`pokeapi.php?action=item_detail&id=${encodeURIComponent(id)}`),

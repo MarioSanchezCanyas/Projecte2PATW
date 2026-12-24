@@ -19,25 +19,6 @@ function validate_member_payload(array $b): void {
         $sumEv += $ev;
     }
     if ($sumEv > 510) throw new Exception('La suma de EV no puede superar 510.');
-    if (array_key_exists('moves', $b)) validate_member_moves($b['moves']);
-}
-
-function validate_member_moves($moves): array {
-    if (!is_array($moves)) throw new Exception('El moveset no tiene un formato válido.');
-    $moves = array_values(array_filter($moves, static fn($move) => $move !== ''));
-    if (count($moves) > 4) throw new Exception('Un Pokémon puede tener como máximo 4 movimientos.');
-
-    $normalized = [];
-    foreach ($moves as $move) {
-        if (!is_string($move) || !preg_match('/^[a-z0-9-]{1,60}$/', $move)) {
-            throw new Exception('Uno de los movimientos seleccionados no es válido.');
-        }
-        if (in_array($move, $normalized, true)) {
-            throw new Exception('No puedes seleccionar el mismo movimiento más de una vez.');
-        }
-        $normalized[] = $move;
-    }
-    return $normalized;
 }
 
 function validate_team_name(string $name): void {
@@ -221,7 +202,6 @@ try {
             'ev_hp'  => (int)($b['ev_hp']  ?? 0),  'ev_atk' => (int)($b['ev_atk'] ?? 0),
             'ev_def' => (int)($b['ev_def'] ?? 0),  'ev_spa' => (int)($b['ev_spa'] ?? 0),
             'ev_spd' => (int)($b['ev_spd'] ?? 0),  'ev_spe' => (int)($b['ev_spe'] ?? 0),
-            'moves'  => validate_member_moves($b['moves'] ?? []),
         ];
 
         $inserted = Supabase::insert('team_pokemon', [$row]);
@@ -254,7 +234,6 @@ try {
                 if (array_key_exists($k, $b)) $patch[$k] = (int)$b[$k];
             }
         }
-        if (array_key_exists('moves', $b)) $patch['moves'] = validate_member_moves($b['moves']);
         if (!$patch) throw new Exception('No hay cambios que guardar.');
 
         Supabase::update('team_pokemon', $patch, ['id' => 'eq.' . $memberId]);
