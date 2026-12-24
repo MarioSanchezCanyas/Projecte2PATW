@@ -21,11 +21,11 @@ try {
         $b = json_body();
         $pokemonId = (int)($b['pokemon_id'] ?? 0);
         $isShiny   = !empty($b['is_shiny']);
-        if ($pokemonId <= 0) respond(['error' => 'pokemon_id obligatori'], 400);
+        if ($pokemonId <= 0) respond(['error' => 'Indica un número de Pokémon válido.'], 400);
 
         // Asegura que el Pokémon existe en caché
         $cached = Supabase::select('pokemon_cache', ['pokemon_id' => 'eq.' . $pokemonId]);
-        if (!$cached) respond(['error' => 'Pokémon no existeix a la caché'], 404);
+        if (!$cached) respond(['error' => 'No se encontró el Pokémon. Vuelve a buscarlo e inténtalo de nuevo.'], 404);
 
         $row = [
             'user_id'    => $uid,
@@ -39,7 +39,7 @@ try {
     if ($method === 'DELETE') {
         $b = json_body();
         $pokemonId = (int)($b['pokemon_id'] ?? ($_GET['pokemon_id'] ?? 0));
-        if ($pokemonId <= 0) respond(['error' => 'pokemon_id obligatori'], 400);
+        if ($pokemonId <= 0) respond(['error' => 'Indica un número de Pokémon válido.'], 400);
 
         Supabase::delete('favorites', [
             'user_id'    => 'eq.' . $uid,
@@ -48,7 +48,7 @@ try {
         respond(['ok' => true]);
     }
 
-    respond(['error' => 'Mètode no suportat'], 405);
+    respond(['error' => 'Esta acción no está disponible.'], 405);
 } catch (Throwable $e) {
     respond(['error' => $e->getMessage()], 500);
 }

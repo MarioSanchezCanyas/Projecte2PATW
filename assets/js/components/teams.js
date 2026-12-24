@@ -40,7 +40,7 @@ async function renderTeams(app) {
         <h1 class="text-2xl md:text-3xl font-extrabold">Mis Equipos</h1>
         <p class="text-gray-500 text-sm mt-1">Crea, configura y prepara tus equipos para competir.</p>
       </div>
-      <button id="new-team" class="bg-primary hover:bg-primary-dark text-white font-semibold px-4 py-2.5 rounded-lg transition self-start md:self-auto">
+      <button type="button" id="new-team" class="bg-primary hover:bg-primary-dark text-white font-semibold px-4 py-2.5 rounded-lg transition self-start md:self-auto">
         <i class="fa-solid fa-plus mr-1"></i> Crear nuevo equipo
       </button>
     </section>
@@ -53,35 +53,44 @@ async function renderTeams(app) {
 
 async function loadTeams(app) {
   const grid = document.getElementById('teams-grid');
-  grid.innerHTML = '<div class="col-span-full text-center py-10 text-gray-400">Cargando…</div>';
+  grid.innerHTML = '<div class="col-span-full text-center py-10 text-gray-600" role="status" aria-live="polite">Cargando equipos…</div>';
   try {
     const teams = await API.listTeams();
+    if (!Array.isArray(teams)) throw new Error('El servicio de equipos devolvió una respuesta no válida.');
     if (!teams.length) {
       grid.innerHTML = `
-        <div class="bg-white rounded-2xl border-2 border-dashed border-gray-200 p-10 text-center cursor-pointer hover:border-primary/40 transition" id="empty-create">
+        <button type="button" class="w-full bg-white rounded-2xl border-2 border-dashed border-gray-300 p-10 text-center hover:border-primary/40 transition" id="empty-create">
           <div class="w-12 h-12 rounded-full bg-red-50 text-primary mx-auto flex items-center justify-center mb-3">
-            <i class="fa-solid fa-plus"></i>
+            <i class="fa-solid fa-plus" aria-hidden="true"></i>
           </div>
           <p class="font-semibold">Crear un nuevo equipo</p>
           <p class="text-xs text-gray-500 mt-1">Elige un formato o simplemente añade Pokémon</p>
-        </div>`;
+        </button>`;
       document.getElementById('empty-create').addEventListener('click', () => openCreateTeamModal(app));
       return;
     }
 
     grid.innerHTML = teams.map(t => renderTeamCard(t)).join('') + `
-      <div class="bg-white rounded-2xl border-2 border-dashed border-gray-200 p-6 flex flex-col items-center justify-center text-center cursor-pointer hover:border-primary/40 transition min-h-[220px]" id="empty-create">
+      <button type="button" class="bg-white rounded-2xl border-2 border-dashed border-gray-300 p-6 flex flex-col items-center justify-center text-center hover:border-primary/40 transition min-h-[220px]" id="empty-create">
         <div class="w-12 h-12 rounded-full bg-red-50 text-primary mx-auto flex items-center justify-center mb-3">
-          <i class="fa-solid fa-plus"></i>
+          <i class="fa-solid fa-plus" aria-hidden="true"></i>
         </div>
         <p class="font-semibold text-sm">Crear un nuevo equipo</p>
         <p class="text-xs text-gray-500 mt-1">Elige un formato o simplemente añade Pokémon</p>
-      </div>
+      </button>
     `;
     document.getElementById('empty-create').addEventListener('click', () => openCreateTeamModal(app));
 
     grid.querySelectorAll('[data-team-edit]').forEach(el => {
       el.addEventListener('click', () => openTeamDetail(el.dataset.teamEdit));
+    });
+
+    grid.querySelectorAll('[data-team-rename]').forEach(button => {
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const team = teams.find(item => item.id === button.dataset.teamRename);
+        if (team) openRenameTeamModal(team, () => loadTeams(app));
+      });
     });
     
     grid.querySelectorAll('.slot-empty').forEach(el => {
@@ -94,7 +103,8 @@ async function loadTeams(app) {
     });
 
   } catch (err) {
-    grid.innerHTML = `<div class="col-span-full text-red-500 text-center py-6">${err.message}</div>`;
+    grid.innerHTML = '<div class="col-span-full text-red-800 text-center py-6" role="alert"></div>';
+    grid.firstElementChild.textContent = userFacingError(err, 'No se pudieron cargar los equipos.');
   }
 }
 
@@ -109,11 +119,11 @@ function renderTeamCard(t) {
       slots.push(`<div class="slot filled"><img src="${sprite}" alt="" class="w-full h-full object-contain" /></div>`);
     } else {
       slots.push(`
-        <div class="slot slot-empty cursor-pointer hover:border-primary hover:text-primary transition-colors" 
+        <button type="button" class="slot slot-empty cursor-pointer hover:border-primary hover:text-primary transition-colors"
              data-team-id="${t.id}" 
-             data-slot="${i + 1}">
+             data-slot="${i + 1}" aria-label="Añadir Pokémon a la plaza ${i + 1} de ${escapeHtml(t.name)}">
           <i class="fa-solid fa-plus"></i>
-        </div>
+        </button>
       `);
     }
   }
@@ -124,17 +134,60 @@ function renderTeamCard(t) {
         <div class="w-9 h-9 rounded-full bg-blue-50 text-blue-500 flex items-center justify-center">
           <i class="fa-solid fa-shield-halved"></i>
         </div>
-        <button class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-ellipsis"></i></button>
+        <button type="button" data-team-rename="${t.id}" class="text-gray-600 hover:text-primary p-2 rounded-lg hover:bg-red-50" aria-label="Editar nombre del equipo ${escapeHtml(t.name)}"><i class="fa-solid fa-pencil" aria-hidden="true"></i></button>
       </div>
       <h3 class="font-bold text-lg">${escapeHtml(t.name)}</h3>
       <p class="text-xs text-gray-500 mt-0.5">${members.length}/${t.max_size} · Nivel 50</p>
       <div class="flex flex-wrap gap-2 mt-3">${slots.join('')}</div>
       <div class="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
         <span class="text-xs text-gray-500">${members.length} / ${t.max_size} Pokémon</span>
-        <button data-team-edit="${t.id}" class="text-primary text-sm font-semibold hover:underline">Editar equipo <i class="fa-solid fa-chevron-right text-[10px]"></i></button>
+        <button type="button" data-team-edit="${t.id}" aria-label="Editar equipo ${escapeHtml(t.name)}" class="text-primary text-sm font-semibold hover:underline">Editar equipo <i class="fa-solid fa-chevron-right text-[10px]" aria-hidden="true"></i></button>
       </div>
     </div>
   `;
+}
+
+function openRenameTeamModal(team, onSaved) {
+  const wrap = document.createElement('div');
+  wrap.className = 'fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4';
+  wrap.innerHTML = `
+    <div class="bg-white rounded-2xl p-6 w-full max-w-md">
+      <h2 id="rename-team-title" class="text-xl font-extrabold mb-4">Editar nombre del equipo</h2>
+      <form id="rename-team-form" class="space-y-4">
+        <div>
+          <label for="rename-team-name" class="block text-xs font-semibold text-gray-600 mb-1">Nombre del equipo</label>
+          <input id="rename-team-name" name="name" required minlength="1" maxlength="50" value="${escapeHtml(team.name)}"
+                 aria-describedby="team-name-help"
+                 class="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+          <p id="team-name-help" class="mt-1 text-xs text-gray-600">Escribe entre 1 y 50 caracteres.</p>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" data-cancel class="flex-1 px-4 py-2.5 rounded-lg border border-gray-200 font-semibold text-sm">Cancelar</button>
+          <button type="submit" class="flex-1 bg-primary hover:bg-primary-dark text-white font-semibold py-2.5 rounded-lg text-sm">Guardar</button>
+        </div>
+      </form>
+    </div>
+  `;
+  const closeModal = activateAccessibleDialog(wrap, '#rename-team-name');
+  wrap.querySelector('[data-cancel]').onclick = () => closeModal();
+  wrap.querySelector('#rename-team-form').onsubmit = async (event) => {
+    event.preventDefault();
+    const nameInput = wrap.querySelector('#rename-team-name');
+    const name = nameInput.value.trim();
+    if (!name) {
+      nameInput.setCustomValidity('Escribe un nombre para el equipo.');
+      nameInput.reportValidity();
+      return;
+    }
+    nameInput.setCustomValidity('');
+    try {
+      await API.updateTeam({ id: team.id, name });
+      closeModal(false);
+      toast('Nombre del equipo actualizado');
+      if (typeof onSaved === 'function') await onSaved();
+    } catch (err) { toast(userFacingError(err, 'No se pudo guardar el nombre del equipo.'), 'error'); }
+  };
+  wrap.querySelector('#rename-team-name').addEventListener('input', event => event.currentTarget.setCustomValidity(''));
 }
 
 function escapeHtml(s = '') {
@@ -148,16 +201,18 @@ function openCreateTeamModal(app) {
   wrap.className = 'fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4';
   wrap.innerHTML = `
     <div class="bg-white rounded-2xl p-6 w-full max-w-md">
-      <h2 class="text-xl font-extrabold mb-4">Crear nuevo equipo</h2>
+      <h2 id="create-team-title" class="text-xl font-extrabold mb-4">Crear nuevo equipo</h2>
       <form id="create-team-form" class="space-y-4">
         <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Nombre del equipo</label>
-          <input name="name" required placeholder="Ej: VGC Dobles"
+          <label for="create-team-name" class="block text-xs font-semibold text-gray-600 mb-1">Nombre del equipo</label>
+          <input id="create-team-name" name="name" required minlength="1" maxlength="50" placeholder="Ej: VGC Dobles"
+                 aria-describedby="create-team-name-help"
                  class="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm" />
+          <p id="create-team-name-help" class="mt-1 text-xs text-gray-600">Escribe entre 1 y 50 caracteres.</p>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Tamaño máximo</label>
-          <select name="max_size" class="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm">
+          <label for="create-team-size" class="block text-xs font-semibold text-gray-600 mb-1">Tamaño máximo</label>
+          <select id="create-team-size" name="max_size" class="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm">
             <option value="3">3 (Dobles)</option>
             <option value="4">4</option>
             <option value="6" selected>6 (Singles)</option>
@@ -165,47 +220,71 @@ function openCreateTeamModal(app) {
         </div>
         <div class="flex gap-2 pt-2">
           <button type="button" data-cancel class="flex-1 px-4 py-2.5 rounded-lg border border-gray-200 font-semibold text-sm">Cancelar</button>
-          <button class="flex-1 bg-primary hover:bg-primary-dark text-white font-semibold py-2.5 rounded-lg text-sm">Crear</button>
+          <button type="submit" class="flex-1 bg-primary hover:bg-primary-dark text-white font-semibold py-2.5 rounded-lg text-sm">Crear</button>
         </div>
       </form>
     </div>
   `;
-  document.body.appendChild(wrap);
-  wrap.querySelector('[data-cancel]').onclick = () => wrap.remove();
+  const closeModal = activateAccessibleDialog(wrap, '#create-team-name');
+  wrap.querySelector('[data-cancel]').onclick = () => closeModal();
   wrap.querySelector('#create-team-form').onsubmit = async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target);
+    const nameInput = wrap.querySelector('#create-team-name');
+    const name = nameInput.value.trim();
+    if (!name) {
+      nameInput.setCustomValidity('Escribe un nombre para el equipo.');
+      nameInput.reportValidity();
+      return;
+    }
+    nameInput.setCustomValidity('');
     try {
-      await API.createTeam(fd.get('name'), Number(fd.get('max_size')));
-      wrap.remove();
+      await API.createTeam(name, Number(new FormData(e.target).get('max_size')));
+      closeModal(false);
       toast('Equipo creado');
       await loadTeams(app);
-    } catch (err) { toast(err.message, 'error'); }
+    } catch (err) { toast(userFacingError(err, 'No se pudo crear el equipo.'), 'error'); }
   };
+  wrap.querySelector('#create-team-name').addEventListener('input', event => event.currentTarget.setCustomValidity(''));
 }
 
 async function openTeamDetail(teamId) {
   location.hash = '#/team?id=' + teamId;
 }
 
+<<<<<<< HEAD
 async function renderTeamDetail(app, teamId) {
   app.innerHTML = '<div class="text-center py-10 text-gray-400">Cargando equipo…</div>';
+=======
+Router.register('team', async (app, query) => {
+  const teamId = query.get('id');
+  if (!teamId) return Router.go('teams');
+  app.innerHTML = '<div class="text-center py-10 text-gray-600" role="status" aria-live="polite">Cargando equipo…</div>';
+>>>>>>> pere
 
   try {
     const team = await API.getTeam(teamId);
     app.innerHTML = `
-      <a href="#/teams" class="text-sm text-gray-500 hover:text-primary mb-4 inline-block"><i class="fa-solid fa-chevron-left mr-1"></i> Volver</a>
+      <a href="#/teams" class="text-sm text-gray-600 hover:text-primary mb-4 inline-block"><i class="fa-solid fa-chevron-left mr-1" aria-hidden="true"></i> Volver</a>
       <section class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <h1 class="text-2xl md:text-3xl font-extrabold">${escapeHtml(team.name)}</h1>
           <p class="text-gray-500 text-sm">${(team.members||[]).length}/${team.max_size} Pokémon</p>
         </div>
         <div class="flex gap-2">
+<<<<<<< HEAD
           <button id="delete-team" class="px-3 py-2 rounded-lg border border-red-200 text-red-600 text-sm font-semibold hover:bg-red-50 transition-colors">Eliminar equipo</button>
+=======
+          <button type="button" id="rename-team" class="px-3 py-2 rounded-lg border border-gray-200 text-gray-700 text-sm font-semibold hover:bg-gray-50"><i class="fa-solid fa-pencil mr-1" aria-hidden="true"></i>Renombrar</button>
+          <button type="button" id="delete-team" aria-label="Eliminar equipo ${escapeHtml(team.name)}" class="px-3 py-2 rounded-lg border border-red-200 text-red-700 text-sm font-semibold hover:bg-red-50">Eliminar</button>
+>>>>>>> pere
         </div>
       </section>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="team-members"></div>
     `;
+
+    document.getElementById('rename-team').addEventListener('click', () => {
+      openRenameTeamModal(team, () => Router.go('team', 'id=' + teamId));
+    });
 
     const membersEl = document.getElementById('team-members');
     const slots = [];
@@ -215,25 +294,34 @@ async function renderTeamDetail(app, teamId) {
     
     membersEl.innerHTML = slots.map((m, idx) => {
       if (!m) {
+<<<<<<< HEAD
         return `<div data-add-slot="${idx+1}" class="cursor-pointer bg-white rounded-2xl p-5 border-2 border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-400 min-h-[140px] hover:bg-gray-50 hover:border-primary/50 transition-colors">
+=======
+        // SOLUCIÓN 1: Hacemos que todo el bloque div sea clicable y tenga el cursor pointer
+        return `<button type="button" data-add-slot="${idx+1}" aria-label="Añadir un Pokémon a la plaza ${idx + 1}" class="cursor-pointer bg-white rounded-2xl p-5 border-2 border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-600 min-h-[140px] hover:bg-gray-50 hover:border-primary/50 transition-colors">
+>>>>>>> pere
           <div class="slot mb-2"><i class="fa-solid fa-plus"></i></div>
-          <p class="text-sm">Slot ${idx+1} vacío</p>
+          <p class="text-sm">Plaza ${idx+1} vacía</p>
           <span class="mt-3 text-primary text-xs font-semibold">Añadir Pokémon</span>
-        </div>`;
+        </button>`;
       }
       const p = m.pokemon_cache || {};
       const stats = m.final_stats || {};
       return `
         <div class="bg-white rounded-2xl p-4 border border-gray-100 relative group">
           <div class="flex items-center gap-3">
-            <img src="${m.is_shiny ? (p.sprite_shiny||p.sprite_default) : p.sprite_default}" class="w-14 h-14 object-contain" />
+            <img src="${m.is_shiny ? (p.sprite_shiny||p.sprite_default) : p.sprite_default}" alt="${p.name || 'Pokémon'}" class="w-14 h-14 object-contain" />
             <div class="flex-1 min-w-0">
               <p class="font-bold capitalize truncate">${p.name}</p>
               <div class="flex flex-wrap gap-1 mt-1">${renderTypeBadges(p.types)}</div>
             </div>
+<<<<<<< HEAD
             <button data-remove-member="${m.id}" class="text-red-400 hover:text-red-600 hover:bg-red-50 p-2 rounded-lg transition-colors" title="Quitar Pokémon">
               <i class="fa-solid fa-trash text-sm"></i>
             </button>
+=======
+            <button type="button" data-remove-member="${m.id}" aria-label="Quitar a ${p.name || 'este Pokémon'} del equipo" class="text-red-700 hover:bg-red-50 p-2 rounded-lg"><i class="fa-solid fa-trash text-xs" aria-hidden="true"></i></button>
+>>>>>>> pere
           </div>
           <div class="grid grid-cols-3 gap-2 mt-3 text-center text-[11px]">
             <div><p class="text-gray-400">HP</p><p class="font-bold text-navy">${stats.hp ?? '-'}</p></div>
@@ -259,13 +347,14 @@ async function renderTeamDetail(app, teamId) {
         await API.deleteTeam(teamId);
         toast('Equipo eliminado');
         Router.go('teams');
-      } catch (err) { toast(err.message, 'error'); }
+      } catch (err) { toast(userFacingError(err, 'No se pudo eliminar el equipo.'), 'error'); }
     });
 
     // --- CONFIRMACIÓN PARA BORRAR POKÉMON ---
     membersEl.querySelectorAll('[data-remove-member]').forEach(b => {
       b.addEventListener('click', async (e) => {
         e.stopPropagation();
+<<<<<<< HEAD
         const confirmed = await showConfirm(
           'Quitar Pokémon', 
           '¿Estás seguro de que quieres quitar este Pokémon del equipo?'
@@ -278,6 +367,11 @@ async function renderTeamDetail(app, teamId) {
           await renderTeamDetail(app, teamId);
         }
         catch (err) { toast(err.message, 'error'); }
+=======
+        if (!confirm('¿Quitar este Pokémon del equipo?')) return;
+        try { await API.removeMember(b.dataset.removeMember); Router.go('team', 'id=' + teamId); }
+        catch (err) { toast(userFacingError(err, 'No se pudo quitar el Pokémon del equipo.'), 'error'); }
+>>>>>>> pere
       });
     });
     
@@ -286,7 +380,8 @@ async function renderTeamDetail(app, teamId) {
       el.addEventListener('click', () => pickPokemonForTeam(teamId, Number(el.dataset.addSlot), () => renderTeamDetail(app, teamId)));
     });
   } catch (err) {
-    app.innerHTML = `<div class="text-red-500 text-center py-10">${err.message}</div>`;
+    app.innerHTML = '<div class="text-red-800 text-center py-10" role="alert"></div>';
+    app.firstElementChild.textContent = userFacingError(err, 'No se pudo cargar el equipo.');
   }
 }
 
@@ -301,28 +396,113 @@ async function pickPokemonForTeam(teamId, slot, onSaveCallback) {
   const wrap = document.createElement('div');
   wrap.className = 'fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4';
   wrap.innerHTML = `
-    <div class="bg-white rounded-2xl p-6 w-full max-w-lg max-h-[85vh] flex flex-col">
-      <h2 class="text-xl font-extrabold mb-3">Elige un Pokémon (Slot ${slot})</h2>
-      <input id="pick-search" placeholder="Buscar por ID (ej: 6)" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm mb-3" />
-      <div id="pick-results" class="overflow-y-auto grid grid-cols-3 gap-2"></div>
-      <button data-cancel class="mt-4 text-sm text-gray-500 hover:text-navy">Cancelar</button>
+    <div class="bg-white rounded-2xl p-5 w-full max-w-4xl max-h-[88vh] flex flex-col">
+      <h2 id="pick-title" class="text-xl font-extrabold mb-3">Elige un Pokémon (plaza ${slot})</h2>
+      <div class="relative mb-3">
+        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+        <label for="pick-search" class="sr-only">Buscar por nombre o número de Pokédex</label>
+        <input id="pick-search" type="search" maxlength="100" autocomplete="off" aria-controls="pick-results"
+               placeholder="Buscar por nombre o número..." class="w-full pl-9 pr-3 py-2.5 border border-gray-200 rounded-lg text-sm" />
+      </div>
+      <p id="pick-status" class="sr-only" role="status" aria-live="polite"></p>
+      <div id="pick-results" class="overflow-y-auto pokemon-grid" aria-live="polite"></div>
+      <nav id="pick-pager" class="flex flex-wrap items-center justify-center gap-2 mt-4" aria-label="Páginas de Pokémon"></nav>
+      <button type="button" data-cancel class="mt-3 min-h-10 text-sm text-gray-600 hover:text-navy">Cancelar</button>
     </div>
   `;
-  document.body.appendChild(wrap);
+  const closeModal = activateAccessibleDialog(wrap, '#pick-search');
 
   const results = wrap.querySelector('#pick-results');
-  wrap.querySelector('[data-cancel]').onclick = () => wrap.remove();
+  const pager = wrap.querySelector('#pick-pager');
+  const status = wrap.querySelector('#pick-status');
+  const search = wrap.querySelector('#pick-search');
+  wrap.querySelector('[data-cancel]').onclick = () => closeModal();
 
-  async function load(offset = 0) {
-    results.innerHTML = '<div class="col-span-3 text-center py-6 text-gray-400">Cargando…</div>';
+  let page = 1;
+  const pageSize = 10;
+  let searchTimer;
+  let requestId = 0;
+
+  function bindPickerButtons() {
+    results.querySelectorAll('[data-pick]').forEach(button => {
+      button.onclick = () => {
+        closeModal(false);
+        openConfigMemberModal(teamId, Number(button.dataset.pick), slot);
+      };
+    });
+  }
+
+  function renderPickerPager(totalPages) {
+    const pages = [...new Set([1, page - 1, page, page + 1, totalPages])]
+      .filter(value => value >= 1 && value <= totalPages)
+      .sort((a, b) => a - b);
+    const visiblePages = [];
+    pages.forEach((value, index) => {
+      if (index && value - pages[index - 1] > 1) visiblePages.push('<span aria-hidden="true" class="px-1">…</span>');
+      visiblePages.push(`<button type="button" class="pager-number ${page === value ? 'active' : ''}"
+        data-pick-page="${value}" aria-label="Ir a la página ${value}" ${page === value ? 'aria-current="page"' : ''}>${value}</button>`);
+    });
+    pager.innerHTML = `
+      <button type="button" class="pager-btn" ${page === 1 ? 'disabled' : ''} data-pick-prev aria-label="Página anterior"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+      ${visiblePages.join('')}
+      <button type="button" class="pager-btn" ${page === totalPages ? 'disabled' : ''} data-pick-next aria-label="Página siguiente"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+      <label class="ml-2 text-sm text-gray-700" for="pick-page">Página</label>
+      <input id="pick-page" type="number" min="1" max="${totalPages}" value="${page}" required inputmode="numeric"
+             class="w-20 rounded-lg border border-gray-300 px-2 py-2 text-sm" aria-label="Número de página" />
+      <span class="text-sm text-gray-700">de ${totalPages}</span>
+      <button type="button" id="pick-go-page" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold">Ir</button>
+    `;
+    pager.querySelector('[data-pick-prev]').addEventListener('click', () => { page--; loadPage(); });
+    pager.querySelector('[data-pick-next]').addEventListener('click', () => { page++; loadPage(); });
+    pager.querySelectorAll('[data-pick-page]').forEach(button => {
+      button.addEventListener('click', () => { page = Number(button.dataset.pickPage); loadPage(); });
+    });
+    const pageInput = pager.querySelector('#pick-page');
+    const goToPage = () => {
+      if (!pageInput.reportValidity()) return;
+      page = Number(pageInput.value);
+      loadPage();
+    };
+    pager.querySelector('#pick-go-page').addEventListener('click', goToPage);
+    pageInput.addEventListener('keydown', event => {
+      if (event.key === 'Enter') goToPage();
+    });
+  }
+
+  async function loadPage() {
+    const currentRequest = ++requestId;
+    const query = search.value.trim();
+    results.innerHTML = '<div class="col-span-full text-center py-6 text-gray-600" role="status">Cargando Pokémon…</div>';
+    status.textContent = 'Cargando Pokémon…';
     try {
-      const list = await API.listPokemons(20, offset);
+      const offset = (page - 1) * pageSize;
+      const response = query
+        ? await API.searchPokemons(query, pageSize, offset)
+        : await API.listPokemons(pageSize, offset);
+      const list = response?.results;
+      const total = Number(response?.total) || 0;
+      if (currentRequest !== requestId) return;
+      if (!Array.isArray(list)) throw new Error('El servicio no devolvió una lista válida de Pokémon.');
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      if (page > totalPages) {
+        page = totalPages;
+        return loadPage();
+      }
+      if (!list.length) {
+        results.innerHTML = '<p class="col-span-full py-10 text-center text-gray-600">No se encontraron Pokémon. Prueba otro nombre o número.</p>';
+        pager.innerHTML = '';
+        status.textContent = 'No se encontraron Pokémon.';
+        return;
+      }
       results.innerHTML = list.map(p => `
-        <button data-pick="${p.pokemon_id}" class="bg-gray-50 hover:bg-gray-100 rounded-lg p-2 flex flex-col items-center">
-          <img src="${p.sprite_default}" class="w-12 h-12 object-contain" />
-          <span class="text-[11px] capitalize truncate w-full text-center">${p.name}</span>
+        <button data-pick="${p.pokemon_id}" class="poke-card text-left">
+          <div class="text-[11px] text-gray-400 font-semibold">#${String(p.pokemon_id).padStart(4,'0')}</div>
+          <img src="${p.sprite_default || ''}" alt="${p.name}" class="w-20 h-20 object-contain mx-auto my-2" />
+          <p class="font-semibold capitalize text-sm text-gray-800 truncate">${p.name}</p>
+          <div class="flex flex-wrap gap-1 mt-2">${renderTypeBadges(p.types)}</div>
         </button>
       `).join('');
+<<<<<<< HEAD
       results.querySelectorAll('[data-pick]').forEach(b => {
         b.onclick = () => {
           wrap.remove();
@@ -330,17 +510,58 @@ async function pickPokemonForTeam(teamId, slot, onSaveCallback) {
         };
       });
     } catch (err) { results.innerHTML = `<div class="col-span-3 text-red-500 text-sm">${err.message}</div>`; }
+=======
+      bindPickerButtons();
+      renderPickerPager(totalPages);
+      status.textContent = `${total} Pokémon encontrados. Página ${page} de ${totalPages}.`;
+    } catch (err) {
+      if (currentRequest !== requestId) return;
+      results.innerHTML = '<p class="col-span-full py-8 text-center text-red-800" role="alert"></p>';
+      results.firstElementChild.textContent = userFacingError(err, 'No se pudieron cargar los Pokémon. Inténtalo de nuevo.');
+      pager.innerHTML = '';
+      status.textContent = 'No se pudieron cargar los Pokémon.';
+    }
+>>>>>>> pere
   }
-  load();
+
+  search.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    page = 1;
+    requestId++;
+    searchTimer = setTimeout(() => {
+      loadPage();
+    }, 300);
+  });
+
+  loadPage();
 }
 
 // ---------------------------------------------
 // CONFIGURACIÓN COMPETITIVA
 // ---------------------------------------------
+<<<<<<< HEAD
 async function openConfigMemberModal(teamId, pokemonId, slot, onSaveCallback) {
   const [natures, items, pokemon] = await Promise.all([
     API.natures(), API.items(), API.getPokemon(pokemonId)
   ]).catch(() => [[],[],null]);
+=======
+async function openConfigMemberModal(teamId, pokemonId, slot) {
+  let natures;
+  let items;
+  let pokemon;
+  try {
+    [natures, items, pokemon] = await Promise.all([
+      API.natures(), API.items(), API.getPokemon(pokemonId)
+    ]);
+  } catch (error) {
+    toast(userFacingError(error, 'No se pudo cargar la configuración del Pokémon.'), 'error');
+    return;
+  }
+  if (!pokemon || !Array.isArray(natures) || natures.length === 0 || !Array.isArray(items)) {
+    toast('No están disponibles los datos necesarios para configurar este Pokémon.', 'error');
+    return;
+  }
+>>>>>>> pere
 
   const statShortNames = {
     'hp': 'HP', 'attack': 'ATK', 'defense': 'DEF', 'special-attack': 'SPA', 'special-defense': 'SPD', 'speed': 'SPE'
@@ -363,23 +584,23 @@ async function openConfigMemberModal(teamId, pokemonId, slot, onSaveCallback) {
   wrap.innerHTML = `
     <div class="bg-white rounded-2xl p-6 w-full max-w-2xl my-8">
       <div class="flex items-center gap-3 mb-4">
-        <img src="${pokemon.sprite_default}" class="w-12 h-12" />
+        <img src="${pokemon.sprite_default}" alt="" class="w-12 h-12" />
         <div>
-          <h2 class="text-xl font-extrabold capitalize">${pokemon.name}</h2>
-          <p class="text-xs text-gray-500">Slot ${slot} · Nivel 50</p>
+          <h2 id="config-pokemon-title" class="text-xl font-extrabold capitalize">${pokemon.name}</h2>
+          <p class="text-sm text-gray-600">Plaza ${slot} · Nivel 50</p>
         </div>
       </div>
       <form id="cfg-form" class="space-y-4">
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-gray-600 mb-1">Naturaleza</label>
-            <select name="nature_id" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">
+            <label for="config-nature" class="block text-xs font-semibold text-gray-700 mb-1">Naturaleza</label>
+            <select id="config-nature" name="nature_id" required class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">
               ${formattedNatures.map(n => `<option value="${n.id}">${n.label}</option>`).join('')}
             </select>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-gray-600 mb-1">Objeto</label>
-            <select name="held_item_id" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">
+            <label for="config-item" class="block text-xs font-semibold text-gray-700 mb-1">Objeto</label>
+            <select id="config-item" name="held_item_id" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">
               <option value="">— Ninguno —</option>
               ${items.slice(0, 200).map(i => `<option value="${i.item_id}">${i.name}</option>`).join('')}
             </select>
@@ -389,34 +610,44 @@ async function openConfigMemberModal(teamId, pokemonId, slot, onSaveCallback) {
         <div class="grid grid-cols-6 gap-2">
           ${['hp','atk','def','spa','spd','spe'].map(s => `
             <div class="text-center">
-              <p class="text-[10px] text-gray-500 font-semibold uppercase">${s}</p>
-              <input name="iv_${s}" type="number" min="0" max="31" value="31"
-                     class="w-full mt-1 text-center px-1 py-1.5 border border-gray-200 rounded text-xs" title="IV" />
-              <input name="ev_${s}" type="number" min="0" max="252" value="0"
-                     class="ev-input w-full mt-1 text-center px-1 py-1.5 border border-gray-200 rounded text-xs" title="EV" />
+              <label for="iv-${s}" class="block text-xs text-gray-700 font-semibold uppercase">${s}</label>
+              <input id="iv-${s}" name="iv_${s}" type="number" min="0" max="31" value="31" required
+                     aria-label="IV de ${s.toUpperCase()} (de 0 a 31)"
+                     class="w-full mt-1 text-center px-1 py-1.5 border border-gray-300 rounded text-sm" />
+              <input id="ev-${s}" name="ev_${s}" type="number" min="0" max="252" value="0" required
+                     aria-label="EV de ${s.toUpperCase()} (de 0 a 252)"
+                     class="ev-input w-full mt-1 text-center px-1 py-1.5 border border-gray-300 rounded text-sm" />
             </div>
           `).join('')}
         </div>
         
-        <div class="flex justify-between items-center bg-gray-50 p-2 rounded-lg border border-gray-100 mt-2">
-          <span class="text-[10px] text-gray-500">Arriba: IV (0-31) · Abajo: EV (0-252)</span>
-          <span class="text-xs font-bold text-primary" id="ev-total-display">Total EVs: 0 / 510</span>
+        <div class="bg-gray-50 p-3 rounded-lg border border-gray-200 mt-2">
+          <p class="text-xs text-gray-700 mb-1">IV: de 0 a 31 · EV: de 0 a 252 por estadística · máximo 510 EV en total.</p>
+          <p class="text-sm font-bold text-primary" id="ev-total-display" tabindex="-1" aria-live="polite">Total de EV: 0 / 510</p>
+          <p id="ev-validation" class="text-sm text-red-800 mt-1" role="alert" aria-live="assertive"></p>
         </div>
 
         <div class="flex gap-2 pt-2">
+<<<<<<< HEAD
           <button type="button" data-cancel class="flex-1 px-4 py-2.5 rounded-lg border border-gray-200 font-semibold text-sm hover:bg-gray-50 transition-colors">Cancelar</button>
           <button class="flex-1 bg-primary hover:bg-primary-dark text-white font-semibold py-2.5 rounded-lg text-sm transition-colors">Guardar Pokémon</button>
+=======
+          <button type="button" data-cancel class="flex-1 min-h-11 px-4 py-2.5 rounded-lg border border-gray-300 font-semibold text-sm">Cancelar</button>
+          <button type="submit" class="flex-1 min-h-11 bg-primary hover:bg-primary-dark text-white font-semibold py-2.5 rounded-lg text-sm">Guardar Pokémon</button>
+>>>>>>> pere
         </div>
       </form>
     </div>
   `;
-  document.body.appendChild(wrap);
-  wrap.querySelector('[data-cancel]').onclick = () => wrap.remove();
+  const closeModal = activateAccessibleDialog(wrap, '#config-nature');
+  wrap.querySelector('[data-cancel]').onclick = () => closeModal();
 
   const evInputs = wrap.querySelectorAll('.ev-input');
   const ivInputs = wrap.querySelectorAll('input[name^="iv_"]');
   const totalDisplay = wrap.querySelector('#ev-total-display');
+  const evValidation = wrap.querySelector('#ev-validation');
 
+<<<<<<< HEAD
   function updateEvTotal(changedInput = null) {
     let total = 0;
     evInputs.forEach(input => {
@@ -452,6 +683,43 @@ async function openConfigMemberModal(teamId, pokemonId, slot, onSaveCallback) {
     input.addEventListener('blur', function() {
       if (this.value === '' || isNaN(parseInt(this.value))) this.value = '0';
       if (isEv) updateEvTotal(this);
+=======
+  function updateEvTotal() {
+    const total = [...evInputs].reduce((sum, input) => sum + (Number(input.value) || 0), 0);
+    totalDisplay.textContent = `Total de EV: ${total} / 510`;
+    if (total === 510) {
+      totalDisplay.classList.replace('text-primary', 'text-green-600');
+    } else {
+      totalDisplay.classList.replace('text-green-600', 'text-primary');
+    }
+    const invalidInput = [...evInputs].find(input => !input.validity.valid);
+    evValidation.textContent = invalidInput
+      ? `El EV de ${invalidInput.getAttribute('aria-label').replace(/^EV de | \(.*$/g, '')} debe estar entre 0 y 252.`
+      : total > 510 ? 'La suma de EV no puede superar 510. Reduce alguno de los valores.' : '';
+  }
+
+  evInputs.forEach(input => {
+    input.addEventListener('input', () => {
+      input.setCustomValidity('');
+      updateEvTotal();
+    });
+    input.addEventListener('invalid', () => {
+      input.setCustomValidity(input.validity.valueMissing
+        ? 'Indica un valor de EV.'
+        : 'El EV debe estar entre 0 y 252.');
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === '-' || e.key === 'e') e.preventDefault();
+    });
+  });
+
+  wrap.querySelectorAll('input[name^="iv_"]').forEach(input => {
+    input.addEventListener('input', () => input.setCustomValidity(''));
+    input.addEventListener('invalid', () => {
+      input.setCustomValidity(input.validity.valueMissing
+        ? 'Indica un valor de IV.'
+        : 'El IV debe estar entre 0 y 31.');
+>>>>>>> pere
     });
     input.addEventListener('input', function() {
       if (this.value === '') {
@@ -474,10 +742,25 @@ async function openConfigMemberModal(teamId, pokemonId, slot, onSaveCallback) {
   wrap.querySelector('#cfg-form').onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+<<<<<<< HEAD
     
     let totalEv = 0;
     evInputs.forEach(i => totalEv += parseInt(i.value) || 0);
     if (totalEv > 510) return toast('La suma total de EVs no puede superar 510', 'error');
+=======
+    const invalidInput = e.target.querySelector('input:invalid');
+    if (invalidInput) {
+      invalidInput.reportValidity();
+      return;
+    }
+
+    const totalEv = [...evInputs].reduce((sum, input) => sum + (Number(input.value) || 0), 0);
+    if (totalEv > 510) {
+      evValidation.textContent = 'La suma de EV no puede superar 510. Reduce alguno de los valores.';
+      totalDisplay.focus();
+      return;
+    }
+>>>>>>> pere
 
     const payload = { team_id: teamId, pokemon_id: pokemonId, slot, level: 50 };
     for (const [k, v] of fd.entries()) {
@@ -486,6 +769,7 @@ async function openConfigMemberModal(teamId, pokemonId, slot, onSaveCallback) {
     
     try {
       await API.addMember(payload);
+<<<<<<< HEAD
       wrap.remove();
       toast('Pokémon añadido al equipo');
       
@@ -493,10 +777,16 @@ async function openConfigMemberModal(teamId, pokemonId, slot, onSaveCallback) {
         onSaveCallback();
       } else if (location.hash.includes('#/team')) {
         await renderTeamDetail(document.getElementById('app'), teamId);
+=======
+      closeModal(false);
+      toast('Pokémon añadido al equipo');
+      if (location.hash.includes('#/team')) {
+        Router.go('team', 'id=' + teamId);
+>>>>>>> pere
       } else {
         await loadTeams(document.getElementById('app'));
       }
-    } catch (err) { toast(err.message, 'error'); }
+    } catch (err) { toast(userFacingError(err, 'No se pudo añadir el Pokémon al equipo.'), 'error'); }
   };
 }
 
@@ -504,37 +794,48 @@ window.openAddPokemonToTeam = async function(pokemonId) {
   try {
     const teams = await API.listTeams();
     if (!teams.length) {
-      toast('Crea primero un equipo', 'error');
+      toast('Primero crea un equipo para poder añadir este Pokémon.', 'error');
       return Router.go('teams');
     }
     const wrap = document.createElement('div');
     wrap.className = 'fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4';
     wrap.innerHTML = `
       <div class="bg-white rounded-2xl p-6 w-full max-w-md">
-        <h2 class="text-xl font-extrabold mb-4">Añadir a un equipo</h2>
+        <h2 id="choose-team-title" class="text-xl font-extrabold mb-4">Añadir a un equipo</h2>
         <div class="space-y-2">
           ${teams.map(t => `
-            <button data-team="${t.id}" data-size="${t.max_size}" class="w-full text-left px-4 py-3 rounded-lg border border-gray-200 hover:border-primary hover:bg-red-50 transition">
-              <p class="font-semibold">${t.name}</p>
-              <p class="text-xs text-gray-500">${(t.members||[]).length}/${t.max_size}</p>
+            <button type="button" data-team="${t.id}" data-size="${t.max_size}"
+                    ${((t.members || []).length >= t.max_size) ? 'disabled' : ''}
+                    aria-label="${escapeHtml(t.name)}: ${(t.members || []).length} de ${t.max_size} Pokémon${((t.members || []).length >= t.max_size) ? ', equipo completo' : ''}"
+                    class="w-full min-h-14 text-left px-4 py-3 rounded-lg border border-gray-300 hover:border-primary hover:bg-red-50 transition disabled:cursor-not-allowed disabled:opacity-60">
+              <p class="font-semibold">${escapeHtml(t.name)}</p>
+              <p class="text-sm text-gray-700">${(t.members||[]).length}/${t.max_size} Pokémon${((t.members || []).length >= t.max_size) ? ' · Equipo completo' : ''}</p>
             </button>
           `).join('')}
         </div>
-        <button data-cancel class="mt-4 text-sm text-gray-500 hover:text-navy">Cancelar</button>
+        ${teams.every(t => (t.members || []).length >= t.max_size)
+          ? '<p class="mt-3 text-sm text-gray-700" role="status">Todos tus equipos están completos. Amplía uno o crea otro para añadir Pokémon.</p>'
+          : ''}
+        <button type="button" data-cancel class="mt-4 min-h-10 text-sm text-gray-600 hover:text-navy">Cancelar</button>
       </div>`;
-    document.body.appendChild(wrap);
-    wrap.querySelector('[data-cancel]').onclick = () => wrap.remove();
+    const closeModal = activateAccessibleDialog(wrap, '[data-team]:not(:disabled)');
+    wrap.querySelector('[data-cancel]').onclick = () => closeModal();
     wrap.querySelectorAll('[data-team]').forEach(b => {
       b.onclick = () => {
-        wrap.remove();
+        closeModal(false);
         const team = teams.find(t => t.id === b.dataset.team);
         const used = new Set((team.members||[]).map(m => m.slot));
         let freeSlot = 0;
         for (let i = 1; i <= team.max_size; i++) if (!used.has(i)) { freeSlot = i; break; }
+<<<<<<< HEAD
         if (!freeSlot) return toast(`Equipo lleno (${team.max_size})`, 'error');
         
         openConfigMemberModal(team.id, pokemonId, freeSlot, null);
+=======
+        if (!freeSlot) return toast(`Este equipo está completo (${team.max_size} plazas).`, 'error');
+        openConfigMemberModal(team.id, pokemonId, freeSlot);
+>>>>>>> pere
       };
     });
-  } catch (err) { toast(err.message, 'error'); }
+  } catch (err) { toast(userFacingError(err, 'No se pudieron cargar tus equipos.'), 'error'); }
 };

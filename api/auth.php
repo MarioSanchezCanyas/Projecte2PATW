@@ -10,6 +10,15 @@ class AuthException extends Exception {
 $action = $_GET['action'] ?? '';
 $method = $_SERVER['REQUEST_METHOD'];
 
+function character_length(string $value): int {
+    if (function_exists('iconv')) {
+        $utf16 = iconv('UTF-8', 'UTF-16LE', $value);
+        if ($utf16 !== false) return (int)(strlen($utf16) / 2);
+    }
+    $length = preg_match_all('/./us', $value);
+    return $length === false ? strlen($value) : $length;
+}
+
 try {
     if ($action === 'oauth_exchange' && $method === 'POST') {
         $b = json_body();
@@ -73,15 +82,27 @@ try {
         $email    = trim($b['email']    ?? '');
         $password = (string)($b['password'] ?? '');
 
+<<<<<<< HEAD
         if (strlen($username) < 3) throw new AuthException('Nom massa curt', 'AUTH-100');
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new AuthException('Email invàlid', 'AUTH-101');
         if (strlen($password) < 6) throw new AuthException('Contrasenya massa curta', 'AUTH-102');
+=======
+        $usernameLength = character_length($username);
+        if ($usernameLength < 3) throw new Exception('El nombre debe tener al menos 3 caracteres.');
+        if ($usernameLength > 40) throw new Exception('El nombre no puede superar los 40 caracteres.');
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new Exception('Escribe un correo electrónico válido.');
+        if (character_length($password) < 6) throw new Exception('La contraseña debe tener al menos 6 caracteres.');
+>>>>>>> pere
 
         $existing = Supabase::select('users', [
             'or' => "(username.eq.{$username},email.eq.{$email})",
             'select' => 'id',
         ]);
+<<<<<<< HEAD
         if ($existing) throw new AuthException('Usuari o email ja registrat', 'AUTH-103', 409);
+=======
+        if ($existing) throw new Exception('Ese nombre o correo ya está registrado. Prueba con otros datos.');
+>>>>>>> pere
 
         $rows = Supabase::insert('users', [[
             'username'      => $username,
@@ -101,7 +122,11 @@ try {
             'select' => 'id,username,email,password_hash',
         ]);
         if (!$rows || !password_verify($password, $rows[0]['password_hash'])) {
+<<<<<<< HEAD
             throw new AuthException('Credencials incorrectes', 'AUTH-104', 401);
+=======
+            throw new Exception('El correo o la contraseña no son correctos. Revisa los datos e inténtalo de nuevo.', 401);
+>>>>>>> pere
         }
         $_SESSION['user_id']   = $rows[0]['id'];
         $_SESSION['username']  = $rows[0]['username'];
@@ -116,14 +141,22 @@ try {
     }
 
     if ($action === 'me') {
+<<<<<<< HEAD
         if (empty($_SESSION['user_id'])) respond(['error' => 'No autenticado', 'code' => 'AUTH-105'], 401);
+=======
+        if (empty($_SESSION['user_id'])) respond(['error' => 'No has iniciado sesión.'], 401);
+>>>>>>> pere
         respond([
             'id'       => $_SESSION['user_id'],
             'username' => $_SESSION['username'] ?? '',
         ]);
     }
 
+<<<<<<< HEAD
     respond(['error' => 'Acció desconeguda', 'code' => 'AUTH-106'], 400);
+=======
+    respond(['error' => 'Esta acción no está disponible.'], 400);
+>>>>>>> pere
 } catch (Throwable $e) {
     $status = $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 500;
     $code = $e instanceof AuthException ? $e->errorCode : 'AUTH-500';

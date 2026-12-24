@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ca">
+<html lang="es">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -33,21 +33,36 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-gray-50 text-navy font-sans min-h-screen antialiased">
-  
+  <a class="skip-link" href="#app">Saltar al contenido</a>
+
   <!-- HEADER (desktop) -->
     <!-- HEADER (desktop) -->
-  <header id="topbar" class="hidden md:flex sticky top-0 z-40 bg-white border-b border-gray-200 h-[72px] items-center px-8 gap-8">
+  <header id="topbar" class="hidden lg:flex sticky top-0 z-40 bg-white border-b border-gray-200 h-[72px] items-center px-8 gap-8">
     <!-- Logo -->
     <a href="#/pokedex" class="flex items-center gap-2 shrink-0">
       <!-- AQUÍ USAMOS TU IMAGEN -->
-      <img src="assets/img/pokeball.png" alt="Pokéball" class="w-7 h-7 object-contain" onerror="this.style.display='none'" />
+      <span class="poke-ball" aria-hidden="true"></span>
       <span class="font-extrabold text-xl tracking-tight">
         Poké<span class="text-primary">Manager</span>
       </span>
     </a>
 
+<<<<<<< HEAD
+=======
+    <!-- Buscador Global -->
+    <div class="flex-1 max-w-[500px] relative">
+      <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+      <input id="global-search" type="search" maxlength="100" placeholder="Buscar Pokémon por nombre..."
+             aria-label="Buscar Pokémon en la Pokédex"
+             class="w-full pl-9 pr-12 py-2.5 rounded-lg bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+      <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+        <kbd class="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-semibold text-gray-400 bg-gray-100 border border-gray-200 rounded">⌘ K</kbd>
+      </div>
+    </div>
+
+>>>>>>> pere
     <!-- Navegación -->
-    <nav class="flex items-center h-full ml-auto">
+    <nav class="flex items-center h-full ml-auto" aria-label="Navegación principal">
       <a href="#/pokedex"   data-nav="pokedex"   class="nav-link">Pokédex</a>
       <a href="#/teams"     data-nav="teams"     class="nav-link">Mis Equipos</a>
       <a href="#/favorites" data-nav="favorites" class="nav-link relative flex items-center">
@@ -58,15 +73,16 @@
 
     <!-- Perfil -->
     <div class="relative ml-4">
-      <button id="user-menu" type="button" aria-expanded="false" aria-controls="logout-confirm"
-              class="w-10 h-10 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center hover:opacity-90 transition shadow-sm">
+      <button id="user-menu" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="logout-confirm"
+              class="profile-button rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center hover:opacity-90 transition shadow-sm">
         <span id="user-initials" class="text-sm tracking-wider">PM</span>
+        <span id="user-name" class="profile-name"></span>
       </button>
       <div id="logout-confirm"
            class="hidden absolute right-0 mt-3 w-72 rounded-xl border border-gray-200 bg-white p-4 shadow-xl"
-           role="dialog" aria-label="Confirmar cierre de sesión">
-        <p class="text-sm font-semibold text-navy">¿Quieres cerrar sesión?</p>
-        <p class="mt-1 text-xs text-gray-500">Podrás volver a entrar en cualquier momento.</p>
+           role="dialog" aria-labelledby="logout-title" aria-describedby="logout-description">
+        <p id="logout-title" class="text-sm font-semibold text-navy">¿Quieres cerrar sesión?</p>
+        <p id="logout-description" class="mt-1 text-xs text-gray-500">Podrás volver a entrar en cualquier momento.</p>
         <div class="mt-4 flex justify-end gap-2">
           <button id="logout-cancel" type="button" class="rounded-lg px-3 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-100">
             Cancelar
@@ -81,10 +97,10 @@
 
 
   <!-- MAIN -->
-  <main id="app" class="max-w-7xl mx-auto px-4 md:px-6 py-6 pb-24 md:pb-10"></main>
+  <main id="app" tabindex="-1" class="max-w-7xl mx-auto px-4 md:px-6 py-6 pb-24 lg:pb-10"></main>
 
   <!-- BOTTOM NAV (mobile) -->
-  <nav id="mobile-nav" class="hidden md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-gray-200 flex">
+  <nav id="mobile-nav" aria-label="Navegación móvil" class="hidden lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-gray-200 flex">
     <a href="#/pokedex"   data-nav="pokedex"   class="mobile-nav-item">
       <i class="fa-solid fa-book"></i><span>Pokédex</span>
     </a>
@@ -98,7 +114,7 @@
   </nav>
 
   <!-- Toast -->
-  <div id="toast" class="hidden fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-xl shadow-lg text-white text-sm font-medium"></div>
+  <div id="toast" class="hidden fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-xl shadow-lg text-white text-sm font-medium" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <script src="assets/js/api.js"></script>
   <script src="assets/js/router.js"></script>
