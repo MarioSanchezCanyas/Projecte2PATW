@@ -484,6 +484,10 @@ async function showDetail(id) {
       base_hp:['PS','hp'], base_atk:['Ataque','atk'], base_def:['Defensa','def'],
       base_spa:['At. Esp.','spa'], base_spd:['Def. Esp.','spd'], base_spe:['Velocidad','spe']
     };
+    const statDescriptions = {
+      PS: 'Puntos de Salud', Ataque: 'Ataque', Defensa: 'Defensa',
+      'At. Esp.': 'Ataque Especial', 'Def. Esp.': 'Defensa Especial', Velocidad: 'Velocidad'
+    };
     const maxStat = 180;
     const isFav = State.favorites.has(p.pokemon_id);
 
@@ -503,7 +507,7 @@ async function showDetail(id) {
                class="w-32 h-32 mx-auto object-contain" />
           <div class="inline-flex mt-2 rounded-md border border-gray-200 bg-gray-50 p-0.5 text-xs">
             <button type="button" id="sprite-normal" aria-pressed="true" class="sprite-mode px-3 py-1.5 rounded bg-white shadow-sm font-semibold text-navy">Normal</button>
-            <button type="button" id="sprite-shiny" aria-pressed="false" class="sprite-mode px-3 py-1.5 rounded text-gray-500 font-semibold">Shiny</button>
+            <button type="button" id="sprite-shiny" aria-pressed="false" class="sprite-mode px-3 py-1.5 rounded text-gray-500 font-semibold">Variocolor</button>
           </div>
         </div>
         <h2 class="text-2xl font-extrabold capitalize text-center mt-2">${p.name}</h2>
@@ -521,8 +525,11 @@ async function showDetail(id) {
           ${Object.entries(statLabels).map(([key, [label]]) => {
             const v = p[key] || 0;
             return `
-              <div class="grid grid-cols-[70px_1fr_36px] gap-2 items-center">
-                <span class="base-stat-label text-xs">${label}</span>
+              <div class="grid grid-cols-[82px_1fr_36px] gap-2 items-center">
+                <span class="base-stat-label inline-flex items-center gap-1 text-xs" title="${statDescriptions[label]}">
+                  ${label}<i class="fa-solid fa-circle-info text-[11px] text-gray-400" aria-hidden="true"></i>
+                  <span class="sr-only">${statDescriptions[label]}</span>
+                </span>
                 <div class="stat-bar"><div style="width:${Math.min(100, (v/maxStat)*100)}%"></div></div>
                 <span class="base-stat-value text-xs font-semibold text-right">${v}</span>
               </div>

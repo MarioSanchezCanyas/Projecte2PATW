@@ -401,6 +401,10 @@ async function showFavoriteDetail(id) {
       base_hp: 'PS', base_atk: 'Ataque', base_def: 'Defensa',
       base_spa: 'At. Esp.', base_spd: 'Def. Esp.', base_spe: 'Velocidad'
     };
+    const statDescriptions = {
+      PS: 'Puntos de Salud', Ataque: 'Ataque', Defensa: 'Defensa',
+      'At. Esp.': 'Ataque Especial', 'Def. Esp.': 'Defensa Especial', Velocidad: 'Velocidad'
+    };
     const height = Number(pokemon.height);
     const weight = Number(pokemon.weight);
     const isShiny = Boolean(FavoritesState.shiny);
@@ -431,7 +435,7 @@ async function showFavoriteDetail(id) {
             <button type="button" data-favorite-sprite="normal" aria-pressed="${!isShiny}"
                     class="favorite-sprite-mode rounded px-3 py-1.5 font-semibold ${!isShiny ? 'bg-white text-navy shadow-sm' : 'text-gray-500'}">Normal</button>
             <button type="button" data-favorite-sprite="shiny" aria-pressed="${isShiny}"
-                    class="favorite-sprite-mode rounded px-3 py-1.5 font-semibold ${isShiny ? 'bg-white text-navy shadow-sm' : 'text-gray-500'}">Shiny</button>
+                    class="favorite-sprite-mode rounded px-3 py-1.5 font-semibold ${isShiny ? 'bg-white text-navy shadow-sm' : 'text-gray-500'}">Variocolor</button>
           </div>
         </div>
         <h2 class="mt-2 text-center text-2xl font-extrabold capitalize">${pokemon.name}</h2>
@@ -445,8 +449,11 @@ async function showFavoriteDetail(id) {
         <div class="space-y-2">
           ${Object.entries(statLabels).map(([key, label]) => {
             const value = Number(pokemon[key]) || 0;
-            return `<div class="grid grid-cols-[70px_1fr_36px] items-center gap-2">
-              <span class="base-stat-label text-xs">${label}</span>
+            return `<div class="grid grid-cols-[82px_1fr_36px] items-center gap-2">
+              <span class="base-stat-label inline-flex items-center gap-1 text-xs" title="${statDescriptions[label]}">
+                ${label}<i class="fa-solid fa-circle-info text-[11px] text-gray-400" aria-hidden="true"></i>
+                <span class="sr-only">${statDescriptions[label]}</span>
+              </span>
               <div class="stat-bar"><div style="width:${Math.min(100, value / 180 * 100)}%"></div></div>
               <span class="base-stat-value text-right text-xs font-semibold">${value}</span>
             </div>`;

@@ -84,6 +84,9 @@ async function loadTeams(app) {
     grid.querySelectorAll('[data-team-view]').forEach(el => {
       el.addEventListener('click', () => openTeamDetail(el.dataset.teamView));
     });
+    grid.querySelectorAll('[data-team-edit]').forEach(el => {
+      el.addEventListener('click', () => openTeamDetail(el.dataset.teamEdit, true));
+    });
 
   } catch (err) {
     grid.innerHTML = '<div class="col-span-full text-red-800 text-center py-6" role="alert"></div>';
@@ -119,9 +122,15 @@ function renderTeamCard(t) {
       <h3 class="font-bold text-lg">${escapeHtml(t.name)}</h3>
       <p class="text-xs text-gray-500 mt-0.5">${members.length}/${t.max_size} · Nivel 50</p>
       <div class="flex flex-wrap gap-2 mt-3">${slots.join('')}</div>
-      <div class="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
-        <span class="text-xs text-gray-500">${members.length} / ${t.max_size} Pokémon</span>
-        <button type="button" data-team-view="${escapeHtml(t.id)}" aria-label="Ver equipo ${escapeHtml(t.name)}" class="text-primary text-sm font-semibold hover:underline">Ver equipo <i class="fa-solid fa-chevron-right text-[10px]" aria-hidden="true"></i></button>
+      <div class="mt-4 pt-3 border-t border-gray-100">
+        <div class="mb-3 flex items-center justify-between gap-2">
+          <span class="text-xs text-gray-500">${members.length} / ${t.max_size} Pokémon</span>
+          <span class="text-xs text-gray-400">Nivel 50</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" data-team-view="${escapeHtml(t.id)}" aria-label="Ver equipo ${escapeHtml(t.name)}" class="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Ver</button>
+          <button type="button" data-team-edit="${escapeHtml(t.id)}" aria-label="Editar equipo ${escapeHtml(t.name)}" class="flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white hover:bg-primary-dark">Editar</button>
+        </div>
       </div>
     </div>
   `;
@@ -238,17 +247,17 @@ function openCreateTeamModal(app) {
 }
 
 async function openTeamDetail(teamId) {
-  location.hash = '#/team?id=' + teamId;
+  location.hash = '#/team?id=' + teamId + (arguments[1] ? '&edit=1' : '');
 }
 
 function renderNatureName(nature) {
   if (!nature?.name) return 'Sin naturaleza';
   const statNames = {
-    hp: 'HP', attack: 'ATK', atk: 'ATK', ataque: 'ATK',
-    defense: 'DEF', def: 'DEF', defensa: 'DEF',
-    'special-attack': 'SpA', spa: 'SpA', 'ataque especial': 'SpA',
-    'special-defense': 'SpD', spd: 'SpD', 'defensa especial': 'SpD',
-    speed: 'Spe', spe: 'Spe', velocidad: 'Spe',
+    hp: 'PS', attack: 'Ataque', atk: 'Ataque', ataque: 'Ataque',
+    defense: 'Defensa', def: 'Defensa', defensa: 'Defensa',
+    'special-attack': 'At. Esp.', spa: 'At. Esp.', 'ataque especial': 'At. Esp.',
+    'special-defense': 'Def. Esp.', spd: 'Def. Esp.', 'defensa especial': 'Def. Esp.',
+    speed: 'Velocidad', spe: 'Velocidad', velocidad: 'Velocidad',
   };
   const name = nature.name.charAt(0).toUpperCase() + nature.name.slice(1);
   const formatStat = value => {
@@ -289,7 +298,7 @@ async function renderTeamDetail(app, teamId, editMode = false) {
           `}
         </div>
       </section>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="team-members"></div>
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-2" id="team-members"></div>
     `;
 
     if (editMode) {
@@ -323,14 +332,18 @@ async function renderTeamDetail(app, teamId, editMode = false) {
       const heldItem = m.items_cache || null;
       const heldItemImage = safeImageUrl(heldItem?.image);
       const evs = [
-        ['HP', m.ev_hp], ['Atk', m.ev_atk], ['Def', m.ev_def],
-        ['SpA', m.ev_spa], ['SpD', m.ev_spd], ['Spe', m.ev_spe],
+        ['PS', m.ev_hp], ['Ataque', m.ev_atk], ['Defensa', m.ev_def],
+        ['At. Esp.', m.ev_spa], ['Def. Esp.', m.ev_spd], ['Velocidad', m.ev_spe],
       ];
       const finalStats = [
-        ['HP', stats.hp], ['Atk', stats.atk], ['Def', stats.def],
-        ['SpA', stats.spa], ['SpD', stats.spd], ['Spe', stats.spe],
+        ['PS', stats.hp], ['Ataque', stats.atk], ['Defensa', stats.def],
+        ['At. Esp.', stats.spa], ['Def. Esp.', stats.spd], ['Velocidad', stats.spe],
       ];
       const totalEvs = evs.reduce((sum, [, value]) => sum + (Number(value) || 0), 0);
+      const statNames = {
+        PS: 'Puntos de Salud', Ataque: 'Ataque', Defensa: 'Defensa',
+        'At. Esp.': 'Ataque Especial', 'Def. Esp.': 'Defensa Especial', Velocidad: 'Velocidad'
+      };
 
       return `
         <article class="bg-white rounded-2xl p-4 border border-gray-100 relative">
@@ -348,22 +361,27 @@ async function renderTeamDetail(app, teamId, editMode = false) {
             ` : ''}
           </div>
           <div class="team-member-layout mt-4">
-            <div class="space-y-3">
+            <div class="team-top-panels">
               <section class="team-build-panel rounded-xl border border-gray-200 p-3">
                 <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide">Naturaleza</h3>
                 <p class="mt-1 text-sm font-extrabold text-navy">${escapeHtml(renderNatureName(m.natures))}</p>
               </section>
               <section class="team-build-panel rounded-xl border border-gray-200 p-3">
-                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">EVs · ${totalEvs} / 510</h3>
-                <div class="grid grid-cols-3 gap-x-2 gap-y-1">
-                  ${evs.map(([label, value]) => `<div class="flex justify-between gap-1 text-xs"><span class="text-gray-500">${label}</span><strong>${Number(value) || 0}</strong></div>`).join('')}
+                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Esfuerzos · ${totalEvs} / 510</h3>
+                <div class="team-effort-grid">
+                  ${evs.map(([label, value]) => `<div class="team-effort-stat" title="${statNames[label]}"><span>${label}</span><strong>${Number(value) || 0}</strong></div>`).join('')}
                 </div>
               </section>
             </div>
             <section class="team-stats-panel rounded-xl border border-gray-200 p-3">
-              <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Stats finales · Nv. ${Number(m.level) || 50}</h3>
-              <div class="grid grid-cols-3 gap-x-2 gap-y-1">
-                ${finalStats.map(([label, value]) => `<div class="flex justify-between gap-1 text-xs"><span class="text-gray-500">${label}</span><strong>${value ?? '-'}</strong></div>`).join('')}
+              <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Estadísticas finales · Nv. ${Number(m.level) || 50}</h3>
+              <div class="team-stats-grid">
+                ${finalStats.map(([label, value]) => `
+                  <div class="team-stat" title="${statNames[label]}">
+                    <span class="team-stat-label">${label}</span>
+                    <strong class="team-stat-value">${value ?? '-'}</strong>
+                  </div>
+                `).join('')}
               </div>
             </section>
           </div>
@@ -425,7 +443,7 @@ async function renderTeamDetail(app, teamId, editMode = false) {
 Router.register('team', async (app, query) => {
   const teamId = query.get('id');
   if (!teamId) return Router.go('teams');
-  await renderTeamDetail(app, teamId);
+  await renderTeamDetail(app, teamId, query.get('edit') === '1');
 });
 
 // Modificado para aceptar un callback (onSaveCallback) que se ejecuta al guardar
@@ -586,6 +604,14 @@ async function openConfigMemberModal(teamId, pokemonId, slot, member = null, onS
   const formattedNatures = natures.map(n => ({ ...n, label: renderNatureName(n) }));
 
   const wrap = document.createElement('div');
+  const statDefinitions = {
+    hp: ['PS', 'Puntos de Salud'],
+    atk: ['Ataque', 'Ataque'],
+    def: ['Defensa', 'Defensa'],
+    spa: ['At. Esp.', 'Ataque Especial'],
+    spd: ['Def. Esp.', 'Defensa Especial'],
+    spe: ['Velocidad', 'Velocidad']
+  };
   wrap.className = 'fixed inset-0 bg-black/40 z-50 flex items-start justify-center p-4 overflow-y-auto';
   wrap.innerHTML = `
     <div class="bg-white rounded-2xl p-6 w-full max-w-2xl my-8">
@@ -622,12 +648,14 @@ async function openConfigMemberModal(teamId, pokemonId, slot, member = null, onS
         <div class="grid grid-cols-6 gap-2">
           ${['hp','atk','def','spa','spd','spe'].map(s => `
             <div class="text-center">
-              <label for="iv-${s}" class="block text-xs text-gray-700 font-semibold uppercase">${s}</label>
+              <label for="iv-${s}" class="stat-term block text-xs text-gray-700 font-semibold" title="${statDefinitions[s][1]}" aria-label="${statDefinitions[s][0]}: ${statDefinitions[s][1]}">
+                ${statDefinitions[s][0]}<i class="fa-solid fa-circle-info ml-1 text-[11px] text-gray-400" aria-hidden="true"></i>
+              </label>
               <input id="iv-${s}" name="iv_${s}" type="number" min="0" max="31" value="${member?.[`iv_${s}`] ?? 31}" required
-                     aria-label="IV de ${s.toUpperCase()} (de 0 a 31)"
+                     aria-label="IV de ${statDefinitions[s][1]} (${statDefinitions[s][0]}, de 0 a 31)"
                      class="w-full mt-1 text-center px-1 py-1.5 border border-gray-300 rounded text-sm" />
               <input id="ev-${s}" name="ev_${s}" type="number" min="0" max="252" value="${member?.[`ev_${s}`] ?? 0}" required
-                     aria-label="EV de ${s.toUpperCase()} (de 0 a 252)"
+                     aria-label="EV de ${statDefinitions[s][1]} (${statDefinitions[s][0]}, de 0 a 252)"
                      class="ev-input w-full mt-1 text-center px-1 py-1.5 border border-gray-300 rounded text-sm" />
             </div>
           `).join('')}
