@@ -194,6 +194,16 @@ function escapeHtml(s = '') {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+function safeImageUrl(value) {
+  if (typeof value !== 'string' || value.trim() === '') return '';
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
 // ---------- Modales ----------
 
 function openCreateTeamModal(app) {
@@ -292,6 +302,8 @@ async function renderTeamDetail(app, teamId) {
       }
       const p = m.pokemon_cache || {};
       const stats = m.final_stats || {};
+      const heldItem = m.items_cache || null;
+      const heldItemImage = safeImageUrl(heldItem?.image);
       return `
         <div class="bg-white rounded-2xl p-4 border border-gray-100 relative group">
           <div class="flex items-center gap-3">
@@ -310,6 +322,17 @@ async function renderTeamDetail(app, teamId) {
             <div><p class="text-gray-400">SpD</p><p class="font-bold text-navy">${stats.spd ?? '-'}</p></div>
             <div><p class="text-gray-400">Spe</p><p class="font-bold text-navy">${stats.spe ?? '-'}</p></div>
           </div>
+          ${heldItem ? `
+            <div class="mt-3 flex items-start gap-3 rounded-lg bg-gray-50 p-3">
+              ${heldItemImage
+                ? `<img src="${escapeHtml(heldItemImage)}" alt="" class="h-9 w-9 shrink-0 object-contain" />`
+                : '<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-gray-400"><i class="fa-solid fa-box-open" aria-hidden="true"></i></span>'}
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-navy">${escapeHtml(heldItem.name || 'Objeto')}</p>
+                <p class="mt-1 text-xs text-gray-600">${escapeHtml(heldItem.description || 'Descripción no disponible.')}</p>
+              </div>
+            </div>
+          ` : ''}
         </div>
       `;
     }).join('');
@@ -546,11 +569,17 @@ async function openConfigMemberModal(teamId, pokemonId, slot) {
             </select>
           </div>
           <div>
-            <label for="config-item" class="block text-xs font-semibold text-gray-700 mb-1">Objeto</label>
-            <select id="config-item" name="held_item_id" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">
-              <option value="">— Ninguno —</option>
-              ${items.slice(0, 200).map(i => `<option value="${i.item_id}">${i.name}</option>`).join('')}
-            </select>
+            <label for="item-search" class="block text-xs font-semibold text-gray-700 mb-1">Objeto</label>
+            <div id="item-picker" class="relative">
+              <input id="item-search" type="search" role="combobox" aria-autocomplete="list" aria-haspopup="listbox"
+                     aria-expanded="false" aria-controls="item-options" autocomplete="off"
+                     placeholder="Busca por nombre o descripción…"
+                     class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
+              <input id="config-item" type="hidden" name="held_item_id" value="" />
+              <div id="item-options" role="listbox" aria-label="Objetos equipables"
+                   class="hidden absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg"></div>
+              <div id="selected-item-preview" class="hidden mt-2 rounded-lg border border-gray-100 bg-gray-50 p-3" aria-live="polite"></div>
+            </div>
           </div>
         </div>
 
@@ -583,6 +612,130 @@ async function openConfigMemberModal(teamId, pokemonId, slot) {
   `;
   const closeModal = activateAccessibleDialog(wrap, '#config-nature');
   wrap.querySelector('[data-cancel]').onclick = () => closeModal();
+
+  const itemPicker = wrap.querySelector('#item-picker');
+  const itemSearch = wrap.querySelector('#item-search');
+  const itemIdInput = wrap.querySelector('#config-item');
+  const itemOptions = wrap.querySelector('#item-options');
+  const itemPreview = wrap.querySelector('#selected-item-preview');
+
+  function closeItemOptions() {
+    itemOptions.classList.add('hidden');
+    itemSearch.setAttribute('aria-expanded', 'false');
+  }
+
+  function renderSelectedItem(item) {
+    if (!item) {
+      itemIdInput.value = '';
+      itemSearch.value = '';
+      itemPreview.classList.add('hidden');
+      itemPreview.innerHTML = '';
+      return;
+    }
+
+    itemIdInput.value = String(item.item_id);
+    itemSearch.value = item.name || '';
+    const image = safeImageUrl(item.image);
+    itemPreview.innerHTML = `
+      <div class="flex items-start gap-3">
+        ${image
+          ? `<img src="${escapeHtml(image)}" alt="" class="h-10 w-10 shrink-0 object-contain" />`
+          : '<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-gray-400"><i class="fa-solid fa-box-open" aria-hidden="true"></i></span>'}
+        <div class="min-w-0">
+          <p class="text-sm font-semibold text-navy">${escapeHtml(item.name || 'Objeto')}</p>
+          <p class="mt-1 text-xs text-gray-600">${escapeHtml(item.description || 'Descripción no disponible.')}</p>
+        </div>
+      </div>
+    `;
+    itemPreview.classList.remove('hidden');
+  }
+
+  function renderItemOptions(query = '') {
+    const term = query.trim().toLowerCase();
+    const filteredItems = items.filter(item =>
+      `${item.name || ''} ${item.description || ''}`.toLowerCase().includes(term)
+    );
+    itemOptions.innerHTML = `
+      <button type="button" role="option" aria-selected="false" data-item-choice=""
+              class="flex w-full items-center gap-3 border-b border-gray-100 px-3 py-2 text-left text-sm hover:bg-gray-50">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-50 text-gray-400">
+          <i class="fa-solid fa-ban" aria-hidden="true"></i>
+        </span>
+        <span class="font-medium">Sin objeto</span>
+      </button>
+      ${filteredItems.map(item => {
+        const image = safeImageUrl(item.image);
+        return `
+          <button type="button" role="option" aria-selected="false" data-item-choice="${escapeHtml(item.item_id)}"
+                  class="flex w-full items-start gap-3 border-b border-gray-100 px-3 py-2 text-left hover:bg-gray-50">
+            ${image
+              ? `<img src="${escapeHtml(image)}" alt="" class="h-9 w-9 shrink-0 object-contain" />`
+              : '<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-50 text-gray-400"><i class="fa-solid fa-box-open" aria-hidden="true"></i></span>'}
+            <span class="min-w-0">
+              <span class="block text-sm font-medium text-navy">${escapeHtml(item.name || 'Objeto')}</span>
+              <span class="mt-0.5 block text-xs text-gray-600">${escapeHtml(item.description || 'Descripción disponible al seleccionar el objeto.')}</span>
+            </span>
+          </button>
+        `;
+      }).join('')}
+      ${filteredItems.length ? '' : '<p class="px-3 py-2 text-sm text-gray-600">No se encontraron objetos.</p>'}
+    `;
+    itemOptions.classList.remove('hidden');
+    itemSearch.setAttribute('aria-expanded', 'true');
+
+    itemOptions.querySelectorAll('[data-item-choice]').forEach(button => {
+      button.addEventListener('click', async () => {
+        const item = items.find(candidate => String(candidate.item_id) === button.dataset.itemChoice);
+        if (!item) {
+          renderSelectedItem(null);
+          closeItemOptions();
+          return;
+        }
+
+        renderSelectedItem(item);
+        closeItemOptions();
+        if (safeImageUrl(item.image) && item.description) return;
+
+        try {
+          const details = await API.getItem(item.item_id);
+          if (itemIdInput.value !== String(item.item_id)) return;
+          Object.assign(item, details);
+          renderSelectedItem(item);
+        } catch (error) {
+          toast(userFacingError(error, 'No se pudo cargar la imagen o descripción del objeto.'), 'error');
+        }
+      });
+    });
+  }
+
+  itemSearch.addEventListener('focus', () => {
+    renderItemOptions(itemIdInput.value ? '' : itemSearch.value);
+  });
+  itemSearch.addEventListener('input', () => {
+    itemIdInput.value = '';
+    itemPreview.classList.add('hidden');
+    renderItemOptions(itemSearch.value);
+  });
+  itemSearch.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      closeItemOptions();
+      return;
+    }
+    if (event.key === 'ArrowDown') {
+      if (itemOptions.classList.contains('hidden')) renderItemOptions(itemSearch.value);
+      itemOptions.querySelector('[data-item-choice]:not([data-item-choice=""])')?.focus();
+    }
+    if (event.key === 'Enter' && !itemOptions.classList.contains('hidden')) {
+      const firstMatch = itemOptions.querySelector('[data-item-choice]:not([data-item-choice=""])');
+      if (firstMatch) {
+        event.preventDefault();
+        firstMatch.click();
+      }
+    }
+  });
+  wrap.addEventListener('click', event => {
+    if (!itemPicker.contains(event.target)) closeItemOptions();
+  });
 
   const evInputs = wrap.querySelectorAll('.ev-input');
   const ivInputs = wrap.querySelectorAll('input[name^="iv_"]');

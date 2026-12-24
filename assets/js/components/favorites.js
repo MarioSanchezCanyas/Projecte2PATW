@@ -9,9 +9,14 @@ const FavoritesState = {
 
 async function renderFavorites(app) {
   app.innerHTML = `
-    <section class="mb-4">
-      <p class="text-primary text-xs font-bold tracking-widest mb-1">TU COLECCIÓN</p>
-      <h1 class="text-2xl md:text-3xl font-extrabold">Pokémon favoritos</h1>
+    <section class="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p class="text-primary text-xs font-bold tracking-widest mb-1">TU COLECCIÓN</p>
+        <h1 class="text-2xl md:text-3xl font-extrabold">Pokémon favoritos</h1>
+      </div>
+      <button id="open-add-favorite" type="button" class="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark">
+        <i class="fa-solid fa-plus mr-1" aria-hidden="true"></i>Añadir favorito
+      </button>
     </section>
     <div class="mb-4 relative max-w-sm">
       <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
@@ -34,6 +39,7 @@ async function loadFavorites(app) {
   try {
     const favs = await API.listFavorites();
     if (!Array.isArray(favs)) throw new Error('El servicio de favoritos devolvió una respuesta no válida.');
+    FavoritesState.items = favs;
     State.favoritesRaw = favs;
     State.favorites = new Set(favs.map(f => f.pokemon_id));
     await refreshFavorites();
@@ -329,11 +335,15 @@ async function loadFavoritePickerPage() {
   grid.innerHTML = '<div class="col-span-full py-10 text-center text-gray-400">Cargando…</div>';
   try {
     const res = await API.listPokemons(FavoritesState.addLimit, FavoritesState.addOffset);
-    FavoritesState.addItems = Array.isArray(res) ? res : [];
+    if (!Array.isArray(res?.results) || !Number.isFinite(Number(res.total))) {
+      throw new Error('El servicio de Pokémon devolvió una respuesta no válida.');
+    }
+    FavoritesState.addItems = res.results;
     renderFavoritePickerCards();
-    renderFavoritePickerPager(res.length === FavoritesState.addLimit);
+    renderFavoritePickerPager(Number(res.total));
   } catch (err) {
-    grid.innerHTML = `<div class="col-span-full text-center text-red-500">${err.message}</div>`;
+    grid.innerHTML = '<div class="col-span-full text-center text-red-800" role="alert"></div>';
+    grid.firstElementChild.textContent = userFacingError(err, 'No se pudieron cargar los Pokémon.');
   }
 }
 
@@ -384,17 +394,18 @@ async function searchFavoriteExact(query) {
   }
 }
 
-function renderFavoritePickerPager(hasMore) {
+function renderFavoritePickerPager(total) {
   const pager = document.getElementById('favorite-picker-pager');
   const page = Math.floor(FavoritesState.addOffset / FavoritesState.addLimit) + 1;
+  const totalPages = Math.max(1, Math.ceil(total / FavoritesState.addLimit));
   pager.innerHTML = `
     <button id="favorite-picker-prev" type="button" ${FavoritesState.addOffset === 0 ? 'disabled' : ''}
             class="rounded-lg border border-gray-200 px-3 py-2 text-sm disabled:opacity-40"><i class="fa-solid fa-chevron-left"></i></button>
     <label class="text-sm text-gray-500">Página
-      <input id="favorite-picker-page" type="number" min="1" value="${page}" class="mx-1 w-16 rounded-lg border border-gray-200 px-2 py-1 text-center" />
-      de 52
+      <input id="favorite-picker-page" type="number" min="1" max="${totalPages}" value="${page}" class="mx-1 w-16 rounded-lg border border-gray-200 px-2 py-1 text-center" />
+      de ${totalPages}
     </label>
-    <button id="favorite-picker-next" type="button" ${hasMore ? '' : 'disabled'}
+    <button id="favorite-picker-next" type="button" ${page >= totalPages ? 'disabled' : ''}
             class="rounded-lg border border-gray-200 px-3 py-2 text-sm disabled:opacity-40"><i class="fa-solid fa-chevron-right"></i></button>
   `;
   document.getElementById('favorite-picker-prev').addEventListener('click', () => {
@@ -406,7 +417,7 @@ function renderFavoritePickerPager(hasMore) {
     loadFavoritePickerPage();
   });
   document.getElementById('favorite-picker-page').addEventListener('change', e => {
-    const requested = Math.max(1, Math.min(52, Number(e.target.value) || 1));
+    const requested = Math.max(1, Math.min(totalPages, Number(e.target.value) || 1));
     FavoritesState.addOffset = (requested - 1) * FavoritesState.addLimit;
     loadFavoritePickerPage();
   });

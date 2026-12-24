@@ -51,9 +51,11 @@ create table public.natures (
 -- 4. ITEMS_CACHE (objetos equipables)
 -- ------------------------------------------------------------
 create table public.items_cache (
-  item_id   int primary key,
-  name      text not null,
-  category  text
+  item_id      int primary key,
+  name         text not null,
+  category     text,
+  image        text,
+  description  text
 );
 
 -- ------------------------------------------------------------

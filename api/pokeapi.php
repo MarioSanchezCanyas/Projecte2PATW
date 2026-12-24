@@ -180,7 +180,7 @@ function list_natures(): array {
 
 function list_items(): array {
     $cached = Supabase::select('items_cache', [
-        'select' => 'item_id,name',
+        'select' => 'item_id,name,image,description',
         'order'  => 'name.asc',
         'limit'  => 1000,
     ]);
@@ -202,10 +202,52 @@ function list_items(): array {
     if ($rows) Supabase::upsert('items_cache', $rows, 'item_id');
 
     return Supabase::select('items_cache', [
-        'select' => 'item_id,name',
+        'select' => 'item_id,name,image,description',
         'order'  => 'name.asc',
         'limit'  => 1000,
     ]);
+}
+
+function get_item_details(int $itemId): array {
+    if ($itemId < 1) throw new Exception('El identificador del objeto no es válido.', 400);
+
+    $cached = Supabase::select('items_cache', [
+        'item_id' => 'eq.' . $itemId,
+        'select'  => 'item_id,name,image,description',
+    ]);
+    if ($cached && !empty($cached[0]['image']) && !empty($cached[0]['description'])) {
+        return $cached[0];
+    }
+
+    $raw = pokeapi_get('item/' . $itemId);
+    if (empty($raw['id'])) throw new Exception('No se pudo cargar la información del objeto.', 502);
+
+    $description = '';
+    foreach (['es', 'en'] as $language) {
+        foreach ($raw['effect_entries'] ?? [] as $entry) {
+            if (($entry['language']['name'] ?? '') !== $language) continue;
+            $description = trim((string)($entry['short_effect'] ?? $entry['effect'] ?? ''));
+            if ($description !== '') break 2;
+        }
+    }
+    if ($description === '') {
+        foreach (['es', 'en'] as $language) {
+            foreach ($raw['flavor_text_entries'] ?? [] as $entry) {
+                if (($entry['language']['name'] ?? '') !== $language) continue;
+                $description = trim((string)($entry['text'] ?? ''));
+                if ($description !== '') break 2;
+            }
+        }
+    }
+
+    $row = [
+        'item_id' => (int)$raw['id'],
+        'name' => (string)($raw['name'] ?? $cached[0]['name'] ?? ''),
+        'image' => $raw['sprites']['default'] ?? null,
+        'description' => $description !== '' ? preg_replace('/\s+/', ' ', $description) : null,
+    ];
+    Supabase::upsert('items_cache', [$row], 'item_id');
+    return $row;
 }
 
 // ---------- Router ----------
@@ -235,6 +277,9 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
 
             case 'items':
                 respond(list_items());
+
+            case 'item_detail':
+                respond(get_item_details((int)($_GET['id'] ?? 0)));
 
             default:
                 respond(['error' => 'Esta acción no está disponible.'], 400);
