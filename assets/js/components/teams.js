@@ -34,11 +34,11 @@ function showConfirm(title, message) {
 // ---------------------------------------------
 async function renderTeams(app) {
   app.innerHTML = `
-    <section class="mb-6 text-center">
+    <section class="mb-6">
+      <h1 class="sr-only">Mis Equipos</h1>
+      ${Router.breadcrumb([{ label: 'Equipos' }])}
       <div>
-        <p class="text-primary text-xs font-bold tracking-widest mb-1">CENTRO DE ESTRATEGIA</p>
-        <h1 class="text-2xl md:text-3xl font-extrabold">Mis Equipos</h1>
-        <p class="text-gray-500 text-sm mt-1">Crea, configura y prepara tus equipos para competir.</p>
+        <p class="text-gray-500 text-sm mt-3">Crea, configura y prepara tus equipos para competir.</p>
       </div>
       <button type="button" id="new-team" class="mt-4 rounded-lg bg-primary px-4 py-2.5 font-semibold text-white transition hover:bg-primary-dark">
         <i class="fa-solid fa-plus mr-1"></i> Crear nuevo equipo
@@ -270,9 +270,13 @@ async function renderTeamDetail(app, teamId, editMode = false) {
     const team = await API.getTeam(teamId);
     app.innerHTML = `
       <a href="#/teams" class="text-sm text-gray-600 hover:text-primary mb-4 inline-block"><i class="fa-solid fa-chevron-left mr-1" aria-hidden="true"></i> Volver</a>
+      ${Router.breadcrumb([
+        { label: 'Equipos', href: '#/teams' },
+        { label: team.name }
+      ])}
       <section class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
-          <h1 class="text-2xl md:text-3xl font-extrabold">${escapeHtml(team.name)}</h1>
+          <h1 class="sr-only">${escapeHtml(team.name)}</h1>
           <p class="text-gray-500 text-sm">${(team.members || []).length}/${team.max_size} Pokémon · ${editMode ? 'Modo edición' : 'Solo lectura'}</p>
         </div>
         <div class="flex flex-wrap gap-2">

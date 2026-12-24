@@ -26,6 +26,15 @@
   left: 50%;
   transform: translateX(-50%);
 }
+@media (min-width: 1024px) {
+  .header-nav { display: flex !important; }
+  #topbar .desktop-profile { display: block !important; }
+}
+@media (max-width: 1023px) {
+  .header-nav,
+  #topbar .desktop-profile { display: none !important; }
+  #topbar { display: none !important; }
+}
 .nav-link {
   height: 100%;
   display: flex;
@@ -91,8 +100,22 @@ html[data-theme="dark"] .theme-switch-moon,
 html[data-theme="light"] .theme-switch-sun { display: inline-block; }
 html[data-theme="light"] .theme-switch-track { background: #64748B; }
 html[data-theme="light"] .theme-switch-thumb { transform: translateX(20px); color: #92400E; }
-.theme-switch-mobile { flex: 1 1 0; width: auto; flex-direction: column; justify-content: center; gap: 1px; padding: 0; }
-.theme-switch-mobile .theme-switch-track { flex: 0 0 auto; }
+#mobile-nav { justify-content: space-around; }
+#mobile-nav .mobile-nav-item { flex: 0 1 33.333%; }
+#mobile-topbar .theme-switch { height: 40px; }
+#mobile-topbar .theme-switch-track { width: 44px; }
+#mobile-topbar .theme-switch-thumb { width: 18px; height: 18px; }
+#mobile-topbar { overflow: hidden; }
+#mobile-topbar > a { min-width: 0; }
+#mobile-topbar > a > span:last-child { white-space: nowrap; }
+@media (max-width: 480px) {
+  #mobile-topbar { padding-left: .75rem; padding-right: .75rem; }
+  #mobile-topbar > a > span:last-child { font-size: .95rem; }
+  #mobile-user-name { max-width: 4.5rem; }
+  #mobile-topbar .theme-switch-track { width: 40px; }
+  #mobile-topbar .theme-switch-thumb { width: 17px; height: 17px; }
+  html[data-theme="light"] #mobile-topbar .theme-switch-thumb { transform: translateX(16px); }
+}
 
 /* Type badges */
 .type-badge {
@@ -131,12 +154,14 @@ html[data-theme="light"] .theme-switch-thumb { transform: translateX(20px); colo
 @media (max-width: 1023px) {
   .pokedex-layout { grid-template-columns: minmax(0, 1fr); }
   .pokemon-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #topbar { padding-left: 1rem; padding-right: 1rem; gap: 1rem; }
 }
 @media (min-width: 1024px) {
   .detail-panel { display: block; }
 }
 @media (max-width: 640px) {
   .pokemon-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #topbar { height: 64px !important; padding-left: 1rem; padding-right: 1rem; }
 }
 
 .favorites-grid {
@@ -185,8 +210,11 @@ html[data-theme="light"] .theme-switch-thumb { transform: translateX(20px); colo
 .pager-number.active { background: #6366F1; border-color: #6366F1; color: #fff; }
 
 /* Stat bar */
-.stat-bar { height: 6px; background: #64748B; border-radius: 999px; overflow: hidden; }
-.stat-bar > div { height: 100%; background: #F8FAFC; border-radius: 999px; transition: width .3s; }
+.stat-bar { height: 7px; background: #CBD5E1; border-radius: 999px; overflow: hidden; }
+.stat-bar > div { height: 100%; background: #334155; border-radius: 999px; transition: width .3s; }
+.base-stat-heading,
+.base-stat-label,
+.base-stat-value { color: #1E293B; }
 
 /* Card slot (team) */
 .slot {
@@ -244,6 +272,32 @@ html { scroll-padding-top: 5rem; scroll-padding-bottom: 6rem; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.breadcrumb {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  font-size: .875rem;
+}
+.breadcrumb ol {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.breadcrumb li {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  color: #64748B;
+}
+.breadcrumb li[aria-current="page"] { color: #1E293B; font-weight: 700; }
+.breadcrumb a { color: #64748B; }
+.breadcrumb a:hover { color: #B91C1C; }
+.breadcrumb-separator { color: #94A3B8; }
 
 .text-gray-400 { color: #5B6778 !important; }
 .text-gray-500 { color: #475569 !important; }
@@ -343,6 +397,10 @@ html[data-theme="dark"] .border-red-200 { border-color: #FDA4AF !important; }
 html[data-theme="dark"] .nav-link { color: #CBD5E1; }
 html[data-theme="dark"] .nav-link:hover { color: #F8FAFC; }
 html[data-theme="dark"] .nav-link.active { color: #FDA4AF; }
+html[data-theme="dark"] .breadcrumb li,
+html[data-theme="dark"] .breadcrumb a { color: #CBD5E1; }
+html[data-theme="dark"] .breadcrumb li[aria-current="page"] { color: #F8FAFC; }
+html[data-theme="dark"] .breadcrumb-separator { color: #94A3B8; }
 html[data-theme="dark"] .mobile-nav-item { color: #94A3B8; }
 html[data-theme="dark"] .mobile-nav-item.active { color: #FDA4AF; }
 html[data-theme="dark"] .poke-ball { border-color: #CBD5E1; }
@@ -380,7 +438,10 @@ html[data-theme="dark"] .team-stats-panel {
   border-color: #6F7D91;
 }
 html[data-theme="dark"] .stat-bar { background-color: #6F7D91; }
-html[data-theme="dark"] .stat-bar > div { background-color: #E2E8F0; }
+html[data-theme="dark"] .stat-bar > div { background-color: #93C5FD; }
+html[data-theme="dark"] .base-stat-heading,
+html[data-theme="dark"] .base-stat-label,
+html[data-theme="dark"] .base-stat-value { color: #E2E8F0; }
 html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
 html[data-theme="dark"] select,
 html[data-theme="dark"] textarea {

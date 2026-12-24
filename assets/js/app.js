@@ -96,6 +96,7 @@ function syncAppShell() {
   const authenticated = Boolean(State.user);
   const showShell = !onLogin && authenticated;
   document.getElementById('topbar')?.classList.toggle('hidden', !showShell);
+  document.getElementById('mobile-topbar')?.classList.toggle('hidden', !showShell);
   document.getElementById('mobile-nav')?.classList.toggle('hidden', !showShell);
 
   if (State.user) {
@@ -105,6 +106,10 @@ function syncAppShell() {
     if (initialsEl) initialsEl.textContent = initials || 'PM';
     const nameEl = document.getElementById('user-name');
     if (nameEl) nameEl.textContent = name;
+    const mobileNameEl = document.getElementById('mobile-user-name');
+    if (mobileNameEl) mobileNameEl.textContent = name;
+    const mobileInitialsEl = document.getElementById('mobile-user-initials');
+    if (mobileInitialsEl) mobileInitialsEl.textContent = initials || 'PM';
     document.getElementById('user-menu')?.setAttribute('aria-label', `Perfil de ${name}. Abrir opciones de sesión.`);
   }
 }

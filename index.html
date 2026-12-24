@@ -73,7 +73,7 @@
     </nav>
 
     <!-- Perfil -->
-    <div class="relative ml-auto">
+    <div class="desktop-profile relative ml-auto">
       <button id="user-menu" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="logout-confirm"
               class="profile-button flex items-center gap-2 rounded-lg px-2 py-1 text-navy hover:bg-gray-100 transition">
         <span id="user-initials" class="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-600 text-sm font-bold tracking-wide text-white">PM</span>
@@ -97,6 +97,26 @@
     </div>
   </header>
 
+  <!-- HEADER (mobile/tablet) -->
+  <header id="mobile-topbar" class="lg:hidden flex sticky top-0 z-40 h-16 items-center justify-between border-b border-gray-200 bg-white px-4">
+    <a href="#/pokedex" class="flex items-center gap-2" aria-label="PokéManager, inicio">
+      <span class="poke-ball" aria-hidden="true"></span>
+      <span class="font-extrabold text-lg tracking-tight">Poké<span class="text-primary">Manager</span></span>
+    </a>
+    <div class="flex min-w-0 items-center gap-2">
+      <button type="button" data-theme-toggle role="switch" aria-checked="true"
+              class="theme-switch" aria-label="Modo oscuro activado" title="Modo oscuro activado">
+        <span class="theme-switch-track" aria-hidden="true">
+          <span class="theme-switch-thumb">
+            <i class="fa-solid fa-moon theme-switch-moon"></i>
+            <i class="fa-solid fa-sun theme-switch-sun"></i>
+          </span>
+        </span>
+      </button>
+      <span id="mobile-user-initials" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-sm font-bold text-white">PM</span>
+      <span id="mobile-user-name" class="max-w-24 truncate text-sm font-semibold text-navy">PM</span>
+    </div>
+  </header>
 
   <!-- MAIN -->
   <main id="app" tabindex="-1" class="max-w-7xl mx-auto px-4 md:px-6 py-6 pb-24 lg:pb-10"></main>
@@ -113,15 +133,6 @@
       <i class="fa-solid fa-heart"></i><span>Favoritos</span>
       <span id="fav-badge-m" class="hidden absolute top-1 right-1/4 bg-primary text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center">0</span>
     </a>
-    <button type="button" data-theme-toggle role="switch" aria-checked="true"
-            class="mobile-nav-item theme-switch-mobile" aria-label="Modo oscuro activado" title="Modo oscuro activado">
-      <span class="theme-switch-track" aria-hidden="true">
-        <span class="theme-switch-thumb">
-          <i class="fa-solid fa-moon theme-switch-moon"></i>
-          <i class="fa-solid fa-sun theme-switch-sun"></i>
-        </span>
-      </span>
-    </button>
   </nav>
 
   <!-- Toast -->

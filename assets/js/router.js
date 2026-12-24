@@ -56,10 +56,29 @@ window.Router = (() => {
     location.hash = '#/' + name + (query ? '?' + query : '');
   }
 
+  function breadcrumb(items) {
+    const escape = value => String(value).replace(/[&<>"']/g, char => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]);
+    return `
+      <nav aria-label="Migas de pan" class="breadcrumb">
+        <ol>
+          ${items.map((item, index) => `
+            <li${index === items.length - 1 ? ' aria-current="page"' : ''}>
+              ${index > 0 ? '<span class="breadcrumb-separator" aria-hidden="true">/</span>' : ''}
+              ${item.href
+                ? `<a href="${escape(item.href)}">${escape(item.label)}</a>`
+                : `<span>${escape(item.label)}</span>`}
+            </li>
+          `).join('')}
+        </ol>
+      </nav>`;
+  }
+
   function start() {
     window.addEventListener('hashchange', render);
     render();
   }
 
-  return { register, start, go, get current() { return current; } };
+  return { register, start, go, breadcrumb, get current() { return current; } };
 })();

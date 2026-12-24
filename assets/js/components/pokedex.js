@@ -140,8 +140,9 @@ async function renderPokedex(app, query) {
   const selectedType = PokedexState.filterType || 'Todos';
 
   app.innerHTML = `
-    <header class="mb-5 text-center">
-      <h1 class="text-2xl md:text-3xl font-extrabold">Pokédex</h1>
+    <header class="mb-5">
+      <h1 class="sr-only">Pokédex</h1>
+      <div id="pokedex-breadcrumb">${Router.breadcrumb([{ label: 'Pokédex' }])}</div>
     </header>
     <form id="pokedex-search-form" class="mb-4 max-w-xl">
         <label for="pokedex-search" class="block text-sm font-semibold text-gray-700 mb-1">Buscar Pokémon por nombre o número</label>
@@ -267,7 +268,6 @@ async function renderPokedex(app, query) {
       loadPokemons();
     });
   });
-
   document.querySelectorAll('[data-stat-filter]').forEach(input => {
     input.addEventListener('input', () => {
       updateStatFilterValues();
@@ -353,6 +353,7 @@ function updateFilteredGrid() {
 function resetDetailPanel() {
   const panel = document.getElementById('detail-panel');
   if (!panel) return;
+  document.getElementById('pokedex-breadcrumb').innerHTML = Router.breadcrumb([{ label: 'Pokédex' }]);
   panel.innerHTML = '<div class="bg-white rounded-lg p-5 border border-gray-200 text-center text-gray-600"><p class="text-sm">Selecciona un Pokémon para ver sus estadísticas base</p></div>';
 }
 
@@ -469,6 +470,10 @@ async function showDetail(id) {
     const p = await API.getPokemon(id);
     if (panel !== document.getElementById('detail-panel')) return;
     PokedexState.selected = p;
+    document.getElementById('pokedex-breadcrumb').innerHTML = Router.breadcrumb([
+      { label: 'Pokédex', href: '#/pokedex' },
+      { label: p.name }
+    ]);
     document.getElementById('pokedex-layout')?.classList.add('lg:grid-cols-3');
     document.getElementById('pokedex-main')?.classList.add('lg:col-span-2');
     panel.classList.remove('hidden');
@@ -511,15 +516,15 @@ async function showDetail(id) {
           <span>Peso: ${Number(p.weight) > 0 ? (Number(p.weight) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' kg' : 'No disponible'}</span>
         </div>
 
-        <p class="text-xs font-bold text-gray-500 tracking-widest mt-6 mb-3">ESTADÍSTICAS BASE</p>
+        <p class="base-stat-heading text-xs font-bold tracking-widest mt-6 mb-3">ESTADÍSTICAS BASE</p>
         <div class="space-y-2">
           ${Object.entries(statLabels).map(([key, [label]]) => {
             const v = p[key] || 0;
             return `
               <div class="grid grid-cols-[70px_1fr_36px] gap-2 items-center">
-                <span class="text-xs text-gray-500">${label}</span>
+                <span class="base-stat-label text-xs">${label}</span>
                 <div class="stat-bar"><div style="width:${Math.min(100, (v/maxStat)*100)}%"></div></div>
-                <span class="text-xs font-semibold text-right">${v}</span>
+                <span class="base-stat-value text-xs font-semibold text-right">${v}</span>
               </div>
             `;
           }).join('')}

@@ -14,14 +14,30 @@ const FavoritesState = {
   addSearch: '',
 };
 
-const FAVORITE_TYPE_FILTERS = ['Todos','Fuego','Agua','Planta','Eléctrico','Dragón','Fantasma'];
+const FAVORITE_TYPE_FILTERS = [
+  'Todos', 'Normal', 'Fuego', 'Agua', 'Eléctrico', 'Planta', 'Hielo', 'Lucha',
+  'Veneno', 'Tierra', 'Volador', 'Psíquico', 'Bicho', 'Roca', 'Fantasma',
+  'Dragón', 'Siniestro', 'Acero', 'Hada'
+];
 const FAVORITE_TYPE_API_SLUGS = {
+  Normal: 'normal',
   Fuego: 'fire',
   Agua: 'water',
   Planta: 'grass',
   Eléctrico: 'electric',
-  Dragón: 'dragon',
+  Hielo: 'ice',
+  Lucha: 'fighting',
+  Veneno: 'poison',
+  Tierra: 'ground',
+  Volador: 'flying',
+  Psíquico: 'psychic',
+  Bicho: 'bug',
+  Roca: 'rock',
   Fantasma: 'ghost',
+  Dragón: 'dragon',
+  Siniestro: 'dark',
+  Acero: 'steel',
+  Hada: 'fairy',
 };
 const FAVORITE_STAT_FILTERS = [
   ['base_hp', 'PS'], ['base_atk', 'Ataque'], ['base_def', 'Defensa'],
@@ -40,11 +56,12 @@ async function renderFavorites(app) {
   FavoritesState.statFilters = {};
   FavoritesState.shiny = false;
   FavoritesState.page = 1;
+  const selectedType = FavoritesState.filterType || 'Todos';
 
   app.innerHTML = `
-    <header class="mb-5 text-center">
-      <p class="text-primary text-xs font-bold tracking-widest mb-1">TU COLECCIÓN</p>
-      <h1 class="text-2xl md:text-3xl font-extrabold">Pokémon favoritos</h1>
+    <header class="mb-5">
+      <h1 class="sr-only">Pokémon favoritos</h1>
+      <div id="favorites-breadcrumb">${Router.breadcrumb([{ label: 'Favoritos' }])}</div>
       <button id="open-add-favorite" type="button" class="mt-3 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark">
         <i class="fa-solid fa-plus mr-1" aria-hidden="true"></i>Añadir favorito
       </button>
@@ -55,9 +72,22 @@ async function renderFavorites(app) {
       <input id="fav-search" type="search" aria-controls="fav-grid" placeholder="Buscar por nombre o número..."
              class="w-full pl-9 pr-3 py-2.5 rounded-lg bg-white border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
     </div>
-    <section class="mb-4 flex items-center gap-2 overflow-x-auto pb-1" aria-label="Filtrar favoritos por tipo">
-      <div id="favorite-type-filters" class="flex gap-2"></div>
-      <button type="button" id="clear-favorite-filters" class="ml-auto px-2 text-xs font-semibold text-primary whitespace-nowrap">Limpiar filtros</button>
+    <section class="mb-4" aria-labelledby="favorite-type-filter-title">
+      <h2 id="favorite-type-filter-title" class="mb-2 text-sm font-semibold">Tipo de Pokémon favorito</h2>
+      <div class="flex flex-wrap items-center gap-2">
+        <div id="favorite-type-filters" class="flex flex-wrap gap-2">
+          ${FAVORITE_TYPE_FILTERS.map((type, index) => `
+            <button type="button" data-favorite-type="${type}" aria-pressed="${type === selectedType}"
+                    class="filter-chip favorite-type-extra ${index > 6 ? 'filter-chip-extra' : ''} whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition"
+                    ${index > 6 && type !== selectedType ? 'hidden' : ''}
+                    ${type === selectedType ? 'bg-navy text-white border-navy' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}">
+              ${type}
+            </button>
+          `).join('')}
+        </div>
+        <button type="button" id="toggle-favorite-type-filters" aria-expanded="false" aria-controls="favorite-type-filters" class="px-2 text-xs font-semibold text-primary whitespace-nowrap">Ver más</button>
+        <button type="button" id="clear-favorite-filters" class="ml-auto px-2 text-xs font-semibold text-primary whitespace-nowrap">Limpiar filtros</button>
+      </div>
     </section>
     <details class="mb-5 rounded-xl border border-gray-200 bg-white p-4">
       <summary class="cursor-pointer text-sm font-semibold">Filtros por estadística base</summary>
@@ -90,14 +120,6 @@ async function renderFavorites(app) {
   `;
 
   document.getElementById('open-add-favorite').addEventListener('click', openFavoritePicker);
-  const selectedType = FavoritesState.filterType || 'Todos';
-  document.getElementById('favorite-type-filters').innerHTML = FAVORITE_TYPE_FILTERS.map(type => `
-    <button type="button" data-favorite-type="${type}" aria-pressed="${type === selectedType}"
-            class="filter-chip whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition
-              ${type === selectedType ? 'bg-navy text-white border-navy' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}">
-      ${type}
-    </button>
-  `).join('');
   document.querySelectorAll('[data-favorite-type]').forEach(button => {
     button.addEventListener('click', () => {
       FavoritesState.filterType = button.dataset.favoriteType === 'Todos' ? null : button.dataset.favoriteType;
@@ -113,6 +135,15 @@ async function renderFavorites(app) {
         chip.classList.toggle('border-gray-200', !active);
       });
       updateFavoriteResults(app);
+    });
+  });
+  document.getElementById('toggle-favorite-type-filters').addEventListener('click', event => {
+    const button = event.currentTarget;
+    const expanded = button.getAttribute('aria-expanded') !== 'true';
+    button.setAttribute('aria-expanded', String(expanded));
+    button.textContent = expanded ? 'Ver menos' : 'Ver más';
+    document.querySelectorAll('[data-favorite-type].filter-chip-extra').forEach(chip => {
+      chip.hidden = !expanded && chip.getAttribute('aria-pressed') !== 'true';
     });
   });
   document.getElementById('fav-search').addEventListener('input', event => {
@@ -218,6 +249,7 @@ function updateFavoriteResults(app) {
 
 function resetFavoriteDetailPanel() {
   const panel = document.getElementById('fav-detail-panel');
+  document.getElementById('favorites-breadcrumb').innerHTML = Router.breadcrumb([{ label: 'Favoritos' }]);
   if (panel) {
     panel.innerHTML = `
       <div class="rounded-lg border border-gray-200 bg-white p-5 text-center text-gray-400">
@@ -356,6 +388,10 @@ async function showFavoriteDetail(id) {
   try {
     const pokemon = await API.getPokemon(id);
     if (requestId !== FavoritesState.detailRequestId || panel !== document.getElementById('fav-detail-panel')) return;
+    document.getElementById('favorites-breadcrumb').innerHTML = Router.breadcrumb([
+      { label: 'Favoritos', href: '#/favorites' },
+      { label: pokemon.name }
+    ]);
     const currentFavorites = getFilteredFavoriteItems();
     const currentIndex = currentFavorites.findIndex(favorite => favorite.pokemon_id === id);
     if (currentIndex < 0) return resetFavoriteDetailPanel();
@@ -405,14 +441,14 @@ async function showFavoriteDetail(id) {
           <span>·</span>
           <span>Peso: ${weight > 0 ? (weight / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' kg' : 'No disponible'}</span>
         </div>
-        <p class="mb-3 mt-6 text-xs font-bold tracking-widest text-gray-500">ESTADÍSTICAS BASE</p>
+        <p class="base-stat-heading mb-3 mt-6 text-xs font-bold tracking-widest">ESTADÍSTICAS BASE</p>
         <div class="space-y-2">
           ${Object.entries(statLabels).map(([key, label]) => {
             const value = Number(pokemon[key]) || 0;
             return `<div class="grid grid-cols-[70px_1fr_36px] items-center gap-2">
-              <span class="text-xs text-gray-500">${label}</span>
+              <span class="base-stat-label text-xs">${label}</span>
               <div class="stat-bar"><div style="width:${Math.min(100, value / 180 * 100)}%"></div></div>
-              <span class="text-right text-xs font-semibold">${value}</span>
+              <span class="base-stat-value text-right text-xs font-semibold">${value}</span>
             </div>`;
           }).join('')}
         </div>
