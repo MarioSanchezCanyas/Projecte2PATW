@@ -54,39 +54,3 @@ Les principals taules són `users`, `pokemon_cache`, `natures`, `items_cache`, `
 La versió publicada està allotjada a InfinityFree:
 
 **https://losinteractivos.gt.tc/ProjecteFase2/poke-manager/index.html#/**
-
-## Inicio de sesión con Google en producción
-
-`index.html` configura `PM_SUPABASE_CONFIG.appUrl` con la URL pública exacta:
-
-`https://losinteractivos.gt.tc/ProjecteFase2/poke-manager/index.html`
-
-El cliente usa esa URL para OAuth fuera de localhost. Antes de iniciar el flujo,
-comprueba que `location.pathname` termina en `index.html`. Si la ruta no
-coincide, escribe una advertencia en la consola; en producción usa `appUrl`
-como retorno. En desarrollo local conserva el origen y la ruta locales; si se
-sirve desde `/`, también avisa que no es una ruta `index.html`.
-
-Configurar manualmente en **Supabase Dashboard > Authentication > URL
-Configuration**:
-
-- **Site URL:** `https://losinteractivos.gt.tc/ProjecteFase2/poke-manager/index.html`
-- **Redirect URLs:** añadir esa misma URL exacta.
-- Opcional para desarrollo local: añadir `http://localhost:8000/` (o la URL
-  local exacta que se use). Eliminarla de la lista si no se quiere permitir
-  OAuth local.
-
-En **Authentication > Providers > Google**, configurar las credenciales del
-cliente OAuth de Google. En Google Cloud Console, la URI de redirección
-autorizada para el proveedor es:
-
-`https://gaqxwwbvarjqjkyeltsj.supabase.co/auth/v1/callback`
-
-Este callback de Google apunta a Supabase; no se debe sustituir por la URL de
-InfinityFree. El retorno de Supabase a la aplicación se permite con las URL de
-redirección anteriores. No se debe añadir ninguna clave `service_role` al
-frontend.
-
-El código conserva el intercambio `oauthExchange` y la recuperación de sesión.
-El flujo de Google **no se considera verificado** hasta probarlo en una ventana
-de incógnito desde la URL pública real.
