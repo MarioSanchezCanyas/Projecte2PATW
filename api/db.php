@@ -50,6 +50,27 @@ function require_auth(): string {
     return $uid;
 }
 
+class DataAccessException extends RuntimeException {}
+
+function respond_api_error(Throwable $error, string $fallback, string $context): void {
+    if ($error instanceof DataAccessException) {
+        error_log($context . ': ' . $error->getMessage());
+        respond(['error' => $fallback], 502);
+    }
+
+    $status = (int)$error->getCode();
+    if ($status >= 400 && $status < 500) {
+        respond(['error' => $error->getMessage()], $status);
+    }
+
+    if ($error instanceof Exception && $status === 0) {
+        respond(['error' => $error->getMessage()], 400);
+    }
+
+    error_log($context . ': ' . $error->getMessage());
+    respond(['error' => $fallback], 500);
+}
+
 // ---------- Cliente Supabase ----------
 
 class Supabase {
@@ -98,12 +119,12 @@ class Supabase {
         $err    = curl_error($ch);
         curl_close($ch);
 
-        if ($err) throw new Exception('Supabase cURL: ' . $err);
+        if ($err) throw new DataAccessException('Supabase cURL: ' . $err);
 
         $data = $resp ? json_decode($resp, true) : null;
         if ($status >= 400) {
             $msg = is_array($data) ? ($data['message'] ?? json_encode($data)) : (string)$resp;
-            throw new Exception("Supabase error ({$status}): {$msg}");
+            throw new DataAccessException("Supabase error ({$status}): {$msg}");
         }
         return $data ?? [];
     }

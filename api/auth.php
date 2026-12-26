@@ -86,16 +86,16 @@ try {
         $password = (string)($b['password'] ?? '');
 
         $usernameLength = character_length($username);
-        if ($usernameLength < 3) throw new Exception('El nombre debe tener al menos 3 caracteres.');
-        if ($usernameLength > 40) throw new Exception('El nombre no puede superar los 40 caracteres.');
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new Exception('Escribe un correo electrónico válido.');
-        if (character_length($password) < 6) throw new Exception('La contraseña debe tener al menos 6 caracteres.');
+        if ($usernameLength < 3) throw new Exception('El nombre debe tener al menos 3 caracteres.', 400);
+        if ($usernameLength > 40) throw new Exception('El nombre no puede superar los 40 caracteres.', 400);
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new Exception('Escribe un correo electrónico válido.', 400);
+        if (character_length($password) < 6) throw new Exception('La contraseña debe tener al menos 6 caracteres.', 400);
 
         $existing = Supabase::select('users', [
             'or' => "(username.eq.{$username},email.eq.{$email})",
             'select' => 'id',
         ]);
-        if ($existing) throw new Exception('Ese nombre o correo ya está registrado. Prueba con otros datos.');
+        if ($existing) throw new Exception('Ese nombre o correo ya está registrado. Prueba con otros datos.', 409);
 
         $rows = Supabase::insert('users', [[
             'username'      => $username,
@@ -151,7 +151,11 @@ try {
 
     respond(['error' => 'Esta acción no está disponible.'], 400);
 } catch (Throwable $e) {
-    $status = $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 500;
     $code = $e instanceof AuthException ? $e->errorCode : 'AUTH-500';
+    if ($e instanceof DataAccessException || $e instanceof Error || $e->getCode() >= 500) {
+        error_log('auth.php: ' . $e->getMessage());
+        respond(['error' => 'No se pudo completar la autenticación. Inténtalo de nuevo.', 'code' => $code], 500);
+    }
+    $status = $e->getCode() >= 400 && $e->getCode() < 500 ? $e->getCode() : 400;
     respond(['error' => $e->getMessage(), 'code' => $code], $status);
 }

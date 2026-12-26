@@ -8,7 +8,8 @@ const State = {
 function toast(msg, type = 'success') {
   const el = document.getElementById('toast');
   el.textContent = msg;
-  el.className = `fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-xl shadow-lg text-white text-sm font-medium toast-${type}`;
+  const alertClass = type === 'error' ? 'alert-danger' : 'alert-success';
+  el.className = `alert ${alertClass} fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-xl shadow-lg text-white text-sm font-medium toast-${type}`;
   el.setAttribute('role', type === 'error' ? 'alert' : 'status');
   el.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
   el.classList.remove('hidden');

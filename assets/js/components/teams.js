@@ -213,7 +213,7 @@ function openCreateTeamModal(app) {
         </div>
         <div>
           <label for="create-team-size" class="block text-xs font-semibold text-gray-600 mb-1">Tamaño máximo</label>
-          <select id="create-team-size" name="max_size" class="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm">
+          <select id="create-team-size" name="max_size" class="form-select w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm">
             <option value="3">3 (Dobles)</option>
             <option value="4">4</option>
             <option value="6" selected>6 (Singles)</option>
@@ -628,7 +628,7 @@ async function openConfigMemberModal(teamId, pokemonId, slot, member = null, onS
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label for="config-nature" class="block text-xs font-semibold text-gray-700 mb-1">Naturaleza</label>
-            <select id="config-nature" name="nature_id" required class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">
+            <select id="config-nature" name="nature_id" required class="form-select w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">
               ${formattedNatures.map(n => `<option value="${n.id}" ${Number(n.id) === Number(member?.nature_id) ? 'selected' : ''}>${escapeHtml(n.label)}</option>`).join('')}
             </select>
           </div>

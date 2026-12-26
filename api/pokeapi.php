@@ -321,6 +321,6 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
                 respond(['error' => 'Esta acción no está disponible.'], 400);
         }
     } catch (Throwable $e) {
-        respond(['error' => $e->getMessage()], 500);
+        respond_api_error($e, 'No se pudieron cargar los datos de Pokémon. Inténtalo de nuevo.', 'pokeapi.php');
     }
 }

@@ -386,6 +386,38 @@ html[data-theme="dark"] .team-effort-stat span { color: #A8B4C4; }
 /* Toast colors */
 .toast-success { background: #166534; }
 .toast-error   { background: #B91C1C; }
+.toast.alert { border: 0; }
+
+.pagination .page-item.active .page-link {
+  background-color: #4F46E5;
+  border-color: #4F46E5;
+  color: #fff;
+}
+
+html[data-theme="dark"] .alert-danger {
+  --bs-alert-color: #FECACA;
+  --bs-alert-bg: #3B2730;
+  --bs-alert-border-color: #FDA4AF;
+}
+html[data-theme="dark"] .alert-success {
+  --bs-alert-color: #BBF7D0;
+  --bs-alert-bg: #183329;
+  --bs-alert-border-color: #4ADE80;
+}
+html[data-theme="dark"] .pagination {
+  --bs-pagination-color: #CBD5E1;
+  --bs-pagination-bg: #242F40;
+  --bs-pagination-border-color: #6F7D91;
+  --bs-pagination-hover-color: #F8FAFC;
+  --bs-pagination-hover-bg: #344154;
+  --bs-pagination-hover-border-color: #93A4BA;
+  --bs-pagination-active-color: #fff;
+  --bs-pagination-active-bg: #4F46E5;
+  --bs-pagination-active-border-color: #CBD5E1;
+  --bs-pagination-disabled-color: #94A3B8;
+  --bs-pagination-disabled-bg: #242F40;
+  --bs-pagination-disabled-border-color: #6F7D91;
+}
 
 /* Hidden */
 .hidden { display: none !important; }
@@ -626,3 +658,13 @@ html[data-theme="dark"] .hover\:bg-gray-100:hover { background-color: #334155 !i
 html[data-theme="dark"] .hover\:bg-gray-200:hover { background-color: #344154 !important; }
 html[data-theme="dark"] .hover\:bg-red-50:hover { background-color: #3B1720 !important; }
 html[data-theme="dark"] :focus-visible { outline-color: #93C5FD !important; }
+html[data-theme="light"] .pagination .page-item.active .page-link {
+  background-color: #4F46E5 !important;
+  border-color: #4F46E5 !important;
+  color: #fff !important;
+}
+html[data-theme="dark"] .pagination .page-item.active .page-link {
+  background-color: #4F46E5 !important;
+  border-color: #CBD5E1 !important;
+  color: #fff !important;
+}

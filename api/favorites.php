@@ -52,5 +52,5 @@ try {
 
     respond(['error' => 'Esta acción no está disponible.'], 405);
 } catch (Throwable $e) {
-    respond(['error' => $e->getMessage()], 500);
+    respond_api_error($e, 'No se pudo completar la operación de favoritos.', 'favorites.php');
 }

@@ -187,7 +187,7 @@ async function renderPokedex(app, query) {
     <div class="pokedex-layout">
       <div class="min-w-0">
         <div id="pokemon-grid" class="pokemon-grid" aria-live="polite"></div>
-        <nav id="pager" class="flex items-center justify-center gap-2 mt-6" aria-label="Paginación de Pokémon"></nav>
+        <nav id="pager" class="mt-6" aria-label="Paginación de Pokémon"></nav>
       </div>
       <aside id="detail-panel" class="detail-panel" aria-live="polite" aria-label="Detalles del Pokémon seleccionado">
         <div class="bg-white rounded-lg p-5 border border-gray-200 text-center text-gray-400">
@@ -426,19 +426,27 @@ function renderPager(hasMore) {
   if (end < totalPages) visiblePages.push('...', totalPages);
 
   pager.innerHTML = `
-    <button type="button" ${PokedexState.offset === 0 ? 'disabled' : ''}
-            class="pager-btn" aria-label="Página anterior">
-      <i class="fa-solid fa-chevron-left"></i>
-    </button>
-    ${visiblePages.map(value => value === '...'
-      ? '<span class="text-sm text-gray-400 px-1">…</span>'
-      : `<button type="button" class="pager-number ${value === page ? 'active' : ''}" data-page="${value}"
-                 aria-label="Ir a la página ${value}" ${value === page ? 'aria-current="page"' : ''}>${value}</button>`
-    ).join('')}
-    <button type="button" ${hasMore ? '' : 'disabled'}
-            class="pager-btn" aria-label="Página siguiente">
-      <i class="fa-solid fa-chevron-right"></i>
-    </button>
+    <ul class="pagination flex-wrap justify-content-center align-items-center gap-2 mb-0">
+      <li class="page-item ${PokedexState.offset === 0 ? 'disabled' : ''}">
+        <button type="button" ${PokedexState.offset === 0 ? 'disabled' : ''}
+                class="page-link pager-btn" aria-label="Página anterior">
+          <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+        </button>
+      </li>
+      ${visiblePages.map(value => value === '...'
+        ? '<li class="page-item disabled" aria-disabled="true"><span class="page-link" aria-hidden="true">…</span></li>'
+        : `<li class="page-item ${value === page ? 'active' : ''}">
+             <button type="button" class="page-link pager-number ${value === page ? 'active' : ''}" data-page="${value}"
+                     aria-label="Ir a la página ${value}" ${value === page ? 'aria-current="page"' : ''}>${value}</button>
+           </li>`
+      ).join('')}
+      <li class="page-item ${hasMore ? '' : 'disabled'}">
+        <button type="button" ${hasMore ? '' : 'disabled'}
+                class="page-link pager-btn" aria-label="Página siguiente">
+          <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+        </button>
+      </li>
+    </ul>
   `;
   const [prev, next] = pager.querySelectorAll('.pager-btn');
   prev.addEventListener('click', () => {

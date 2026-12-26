@@ -22,7 +22,8 @@ L'objectiu és oferir una eina clara per consultar la Pokédex i organitzar equi
 
 ## Tecnologies
 
-- **Frontend:** HTML, CSS, JavaScript i Tailwind CSS.
+- **Frontend:** HTML, CSS, JavaScript, Tailwind CSS i Bootstrap 5 (formularis,
+  alertes i paginació).
 - **Backend:** API REST escrita en PHP.
 - **Base de dades:** PostgreSQL gestionat amb Supabase.
 - **Dades externes:** PokéAPI.
@@ -35,6 +36,10 @@ L'aplicació segueix una arquitectura de tres capes:
 1. **Presentació:** SPA estàtica que renderitza les diferents seccions i comunica amb els serveis.
 2. **Lògica de negoci:** PHP valida les operacions i orquestra l'accés a Supabase i a la PokéAPI.
 3. **Dades:** Supabase emmagatzema usuaris, favorits, equips i configuracions, així com dades en memòria cau.
+
+El frontend combina utilidades Tailwind para el layout general con componentes
+Bootstrap 5.3.3 para formularios, alertas y paginación. No se carga el JavaScript
+de Bootstrap; los modales y la navegación conservan su implementación actual.
 
 ## Base de dades
 
@@ -49,3 +54,39 @@ Les principals taules són `users`, `pokemon_cache`, `natures`, `items_cache`, `
 La versió publicada està allotjada a InfinityFree:
 
 **https://losinteractivos.gt.tc/ProjecteFase2/poke-manager/index.html#/**
+
+## Inicio de sesión con Google en producción
+
+`index.html` configura `PM_SUPABASE_CONFIG.appUrl` con la URL pública exacta:
+
+`https://losinteractivos.gt.tc/ProjecteFase2/poke-manager/index.html`
+
+El cliente usa esa URL para OAuth fuera de localhost. Antes de iniciar el flujo,
+comprueba que `location.pathname` termina en `index.html`. Si la ruta no
+coincide, escribe una advertencia en la consola; en producción usa `appUrl`
+como retorno. En desarrollo local conserva el origen y la ruta locales; si se
+sirve desde `/`, también avisa que no es una ruta `index.html`.
+
+Configurar manualmente en **Supabase Dashboard > Authentication > URL
+Configuration**:
+
+- **Site URL:** `https://losinteractivos.gt.tc/ProjecteFase2/poke-manager/index.html`
+- **Redirect URLs:** añadir esa misma URL exacta.
+- Opcional para desarrollo local: añadir `http://localhost:8000/` (o la URL
+  local exacta que se use). Eliminarla de la lista si no se quiere permitir
+  OAuth local.
+
+En **Authentication > Providers > Google**, configurar las credenciales del
+cliente OAuth de Google. En Google Cloud Console, la URI de redirección
+autorizada para el proveedor es:
+
+`https://gaqxwwbvarjqjkyeltsj.supabase.co/auth/v1/callback`
+
+Este callback de Google apunta a Supabase; no se debe sustituir por la URL de
+InfinityFree. El retorno de Supabase a la aplicación se permite con las URL de
+redirección anteriores. No se debe añadir ninguna clave `service_role` al
+frontend.
+
+El código conserva el intercambio `oauthExchange` y la recuperación de sesión.
+El flujo de Google **no se considera verificado** hasta probarlo en una ventana
+de incógnito desde la URL pública real.

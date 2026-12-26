@@ -40,22 +40,21 @@ function renderLogin(app) {
       </div>
 
       <form id="login-form" class="space-y-4">
-        <div id="login-error" role="alert" class="hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"></div>
+        <div id="login-error" tabindex="-1" role="alert" aria-live="assertive" class="alert alert-danger hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"></div>
         <div>
           <label for="login-email" class="block text-xs font-semibold text-gray-600 mb-1">Correo electrónico</label>
           <input id="login-email" name="email" type="email" required autocomplete="email" aria-describedby="login-email-help"
                  placeholder="entrenador@ejemplo.com"
-                 class="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+                 class="form-control w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
           <p id="login-email-help" class="mt-1 text-xs text-gray-500">Usa el correo con el que creaste tu cuenta.</p>
         </div>
         <div>
           <label for="login-password" class="block text-xs font-semibold text-gray-600 mb-1">Contraseña</label>
           <input id="login-password" name="password" type="password" required minlength="6" autocomplete="current-password"
                  aria-describedby="login-password-help" placeholder="Mínimo 6 caracteres"
-                 class="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+                 class="form-control w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
           <p id="login-password-help" class="mt-1 text-xs text-gray-500">Debe tener al menos 6 caracteres.</p>
         </div>
-        <p id="login-error" tabindex="-1" class="hidden rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert" aria-live="assertive"></p>
         <button type="submit" class="w-full bg-primary hover:bg-primary-dark text-white font-semibold py-2.5 rounded-lg transition">
           Iniciar sesión
         </button>
@@ -102,7 +101,7 @@ function renderLogin(app) {
     submitButton.disabled = true;
     submitButton.textContent = 'Comprobando…';
     try {
-      const result = await API.login(email, password);
+      const result = await API.login(fd.get('email'), fd.get('password'));
       State.user = result.user || { email: fd.get('email') };
       const favoritesLoaded = typeof refreshFavorites !== 'function' || await refreshFavorites();
       if (favoritesLoaded) toast('Sesión iniciada');
@@ -158,27 +157,26 @@ function showRegister() {
         <h1 id="register-heading" tabindex="-1" class="text-3xl font-extrabold mb-2">Crear cuenta</h1>
       </div>
       <form id="reg-form" class="space-y-4">
-        <div id="register-error" role="alert" class="hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"></div>
+        <div id="register-error" tabindex="-1" role="alert" aria-live="assertive" class="alert alert-danger hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"></div>
         <div>
           <label for="register-username" class="block text-xs font-semibold text-gray-600 mb-1">Nombre de entrenador</label>
           <input id="register-username" name="username" required minlength="3" maxlength="40" autocomplete="username"
                  aria-describedby="register-username-help"
-                 class="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm" />
+                 class="form-control w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm" />
           <p id="register-username-help" class="mt-1 text-xs text-gray-500">Escribe entre 3 y 40 caracteres.</p>
         </div>
         <div>
           <label for="register-email" class="block text-xs font-semibold text-gray-600 mb-1">Correo electrónico</label>
           <input id="register-email" name="email" type="email" required autocomplete="email"
-                 class="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm" />
+                 class="form-control w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm" />
         </div>
         <div>
           <label for="register-password" class="block text-xs font-semibold text-gray-600 mb-1">Contraseña (mín. 6)</label>
           <input id="register-password" name="password" type="password" required minlength="6" autocomplete="new-password"
                  aria-describedby="register-password-help"
-                 class="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm" />
+                 class="form-control w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm" />
           <p id="register-password-help" class="mt-1 text-xs text-gray-500">Usa al menos 6 caracteres.</p>
         </div>
-        <p id="register-error" tabindex="-1" class="hidden rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert" aria-live="assertive"></p>
         <button type="submit" class="w-full bg-primary hover:bg-primary-dark text-white font-semibold py-2.5 rounded-lg transition">
           Crear cuenta
         </button>

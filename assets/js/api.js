@@ -7,6 +7,34 @@ const API = (() => {
     ? window.supabase.createClient(supabaseConfig.url, supabaseConfig.anonKey)
     : null;
 
+  function oauthRedirectTo() {
+    const path = location.pathname;
+    const isIndexPage = typeof path === 'string' && /(?:^|\/)index\.html\/?$/i.test(path);
+    const hostname = location.hostname.toLowerCase();
+    const isLocalhost = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(hostname);
+    const configuredAppUrl = typeof supabaseConfig?.appUrl === 'string'
+      ? supabaseConfig.appUrl.trim()
+      : '';
+
+    if (!path || !isIndexPage) {
+      console.warn('OAuth redirect: la ruta actual no termina en index.html.', { pathname: path });
+    }
+
+    if (!path && (!configuredAppUrl || isLocalhost)) {
+      throw new Error('No se pudo determinar la página de retorno de OAuth.');
+    }
+
+    if (!isLocalhost && configuredAppUrl) {
+      const configuredUrl = new URL(configuredAppUrl);
+      if (configuredUrl.protocol !== 'https:' || !/(?:^|\/)index\.html\/?$/i.test(configuredUrl.pathname)) {
+        throw new Error('La URL pública configurada para OAuth no es válida.');
+      }
+      return configuredUrl.href;
+    }
+
+    return `${location.origin}${path}`;
+  }
+
   async function request(path, options = {}) {
     let res;
     try {
@@ -50,7 +78,7 @@ const API = (() => {
       if (!supabase) throw new Error('Supabase no está disponible');
       return supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: `${location.origin}/` }
+        options: { redirectTo: oauthRedirectTo() }
       });
     },
     oauthSession: () => supabase?.auth.getSession(),

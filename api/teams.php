@@ -137,6 +137,13 @@ try {
         $maxSize = $b['max_size'] ?? null;
         if (!$teamId) throw new Exception('Falta el identificador del equipo.');
 
+        $ownedTeam = Supabase::select('teams', [
+            'id' => 'eq.' . $teamId,
+            'user_id' => 'eq.' . $uid,
+            'select' => 'id',
+        ]);
+        if (!$ownedTeam) throw new Exception('No se encontró el equipo.', 404);
+
         $patch = [];
         if ($name !== null) {
             $name = trim((string)$name);
@@ -146,6 +153,15 @@ try {
         if ($maxSize !== null) {
             $maxSize = (int)$maxSize;
             if ($maxSize < 1 || $maxSize > 6) throw new Exception('El equipo debe tener entre 1 y 6 plazas.');
+            $members = Supabase::select('team_pokemon', [
+                'team_id' => 'eq.' . $teamId,
+                'select' => 'slot',
+            ]);
+            foreach ($members as $member) {
+                if ((int)$member['slot'] > $maxSize) {
+                    throw new Exception('No puedes reducir el tamaño por debajo de las plazas ocupadas.', 400);
+                }
+            }
             $patch['max_size'] = $maxSize;
         }
         if (!$patch) throw new Exception('No hay cambios que guardar.');
@@ -262,6 +278,5 @@ try {
     respond(['error' => 'Esta acción no está disponible.'], 400);
 
 } catch (Throwable $e) {
-    $status = $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 500;
-    respond(['error' => $e->getMessage()], $status);
+    respond_api_error($e, 'No se pudo completar la operación del equipo.', 'teams.php');
 }
