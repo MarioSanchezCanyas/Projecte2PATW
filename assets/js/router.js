@@ -1,3 +1,5 @@
+// Navegación SPA: traduce el fragmento de URL en una vista registrada y
+// mantiene actualizados el título, la navegación y el foco de página.
 window.Router = (() => {
   const routes = {};
   let current = null;

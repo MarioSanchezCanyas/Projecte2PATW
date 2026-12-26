@@ -2,6 +2,8 @@
 // api/favorites.php
 require_once __DIR__ . '/db.php';
 
+// Reglas de favoritos: toda operación exige sesión y usa el usuario autenticado
+// como propietario; también evita guardar Pokémon que no existan en caché.
 header('Content-Type: application/json; charset=utf-8');
 
 try {

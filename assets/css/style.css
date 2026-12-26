@@ -1,22 +1,10 @@
 /* Logo Pokéball */
 .poke-ball {
   display: inline-block;
-  width: 26px; height: 26px;
-  border-radius: 50%;
-  background: linear-gradient(to bottom, #DC2626 0 50%, #fff 50% 100%);
-  border: 2px solid #1E293B;
-  position: relative;
-}
-.poke-ball::after {
-  content: ""; position: absolute; inset: 50% 0 auto 0;
-  height: 2px; background: #1E293B;
-  transform: translateY(-1px);
-}
-.poke-ball::before {
-  content: ""; position: absolute; left: 50%; top: 50%;
-  transform: translate(-50%, -50%);
-  width: 8px; height: 8px; border-radius: 50%;
-  background: #fff; border: 2px solid #1E293B;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  object-fit: contain;
 }
 
 /* Nav */
@@ -421,6 +409,10 @@ html { scroll-padding-top: 5rem; scroll-padding-bottom: 6rem; }
   outline-offset: 3px !important;
 }
 
+#app:focus-visible {
+  outline: none !important;
+}
+
 .profile-button {
   min-height: 40px;
 }
@@ -489,6 +481,25 @@ textarea { border-color: #64748B; }
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root { --a11y-border: #334155; }
+  button, a, input, select, textarea {
+    outline-offset: 2px;
+  }
+  .border-gray-100,
+  .border-gray-200,
+  .border-gray-300 {
+    border-color: var(--a11y-border) !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible { outline: 3px solid Highlight !important; }
+  .poke-card, .slot, .pager-btn, .pager-number {
+    border: 1px solid CanvasText;
   }
 }
 
@@ -561,9 +572,6 @@ html[data-theme="dark"] .breadcrumb li[aria-current="page"] { color: #F8FAFC; }
 html[data-theme="dark"] .breadcrumb-separator { color: #94A3B8; }
 html[data-theme="dark"] .mobile-nav-item { color: #94A3B8; }
 html[data-theme="dark"] .mobile-nav-item.active { color: #FDA4AF; }
-html[data-theme="dark"] .poke-ball { border-color: #CBD5E1; }
-html[data-theme="dark"] .poke-ball::after { background: #CBD5E1; }
-html[data-theme="dark"] .poke-ball::before { background: #111827; border-color: #CBD5E1; }
 html[data-theme="dark"] .theme-switch-track { border-color: #6F7D91; }
 html[data-theme="dark"] .poke-card,
 html[data-theme="dark"] .slot,

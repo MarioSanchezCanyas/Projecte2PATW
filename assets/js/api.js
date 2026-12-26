@@ -1,4 +1,5 @@
-// Wrapper de todas las llamadas al backend PHP
+// API de presentación: centraliza las llamadas al backend PHP y la sesión OAuth.
+// Los componentes no necesitan conocer URLs internas ni el formato de fetch.
 const API = (() => {
   const BASE = 'api';
   const supabaseConfig = window.PM_SUPABASE_CONFIG;

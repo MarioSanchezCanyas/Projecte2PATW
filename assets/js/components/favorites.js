@@ -1,3 +1,5 @@
+// Vista de favoritos: gestiona filtros, paginación, detalle y el selector
+// reutilizable para añadir Pokémon a la colección del usuario.
 const FavoritesState = {
   items: [],
   selected: null,
@@ -639,13 +641,15 @@ function renderFavoritePickerPager(total) {
   const totalPages = Math.max(1, Math.ceil(total / FavoritesState.addLimit));
   pager.innerHTML = `
     <button id="favorite-picker-prev" type="button" ${FavoritesState.addOffset === 0 ? 'disabled' : ''}
-            class="rounded-lg border border-gray-200 px-3 py-2 text-sm disabled:opacity-40"><i class="fa-solid fa-chevron-left"></i></button>
+            class="rounded-lg border border-gray-200 px-3 py-2 text-sm disabled:opacity-40"
+            aria-label="Página anterior"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
     <label class="text-sm text-gray-500">Página
       <input id="favorite-picker-page" type="number" min="1" max="${totalPages}" value="${page}" class="mx-1 w-16 rounded-lg border border-gray-200 px-2 py-1 text-center" />
       de ${totalPages}
     </label>
     <button id="favorite-picker-next" type="button" ${page >= totalPages ? 'disabled' : ''}
-            class="rounded-lg border border-gray-200 px-3 py-2 text-sm disabled:opacity-40"><i class="fa-solid fa-chevron-right"></i></button>
+            class="rounded-lg border border-gray-200 px-3 py-2 text-sm disabled:opacity-40"
+            aria-label="Página siguiente"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
   `;
   document.getElementById('favorite-picker-prev').addEventListener('click', () => {
     FavoritesState.addOffset = Math.max(0, FavoritesState.addOffset - FavoritesState.addLimit);

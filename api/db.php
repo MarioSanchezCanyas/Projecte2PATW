@@ -1,6 +1,7 @@
 <?php
 // api/db.php
-// Cliente mínimo para la API REST de Supabase (PostgREST) usando cURL.
+// Capa de datos compartida: carga configuración, inicia sesión segura y ofrece
+// al backend un cliente mínimo para PostgREST/Supabase mediante cURL.
 
 $cfgFile = __DIR__ . '/config.php';
 if (!file_exists($cfgFile)) {
@@ -12,6 +13,15 @@ if (!file_exists($cfgFile)) {
 $GLOBALS['PM_CFG'] = require $cfgFile;
 
 if (session_status() === PHP_SESSION_NONE) {
+    ini_set('session.use_strict_mode', '1');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'domain' => '',
+        'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['SERVER_PORT'] ?? '') === '443'),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
     session_start();
 }
 

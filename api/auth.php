@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/db.php';
 
+// Capa de autenticación: valida credenciales, crea la sesión PHP y intercambia
+// la identidad OAuth validada por el proveedor antes de registrar al usuario.
 class AuthException extends Exception {
     public function __construct(string $message, public string $errorCode, int $status = 400) {
         parent::__construct($message, $status);
@@ -71,6 +73,7 @@ try {
             ]];
         }
 
+        session_regenerate_id(true);
         $_SESSION['user_id'] = $rows[0]['id'];
         $_SESSION['username'] = $rows[0]['username'] ?? '';
         respond(['ok' => true, 'user' => $rows[0]]);
@@ -114,6 +117,7 @@ try {
         if (!$rows || !password_verify($password, $rows[0]['password_hash'])) {
             throw new Exception('El correo o la contraseña no son correctos. Revisa los datos e inténtalo de nuevo.', 401);
         }
+        session_regenerate_id(true);
         $_SESSION['user_id']   = $rows[0]['id'];
         $_SESSION['username']  = $rows[0]['username'];
 
@@ -123,6 +127,17 @@ try {
 
     if ($action === 'logout' && $method === 'POST') {
         session_destroy();
+        if (ini_get('session.use_cookies')) {
+            $params = session_get_cookie_params();
+            setcookie(session_name(), '', [
+                'expires' => time() - 42000,
+                'path' => $params['path'],
+                'domain' => $params['domain'],
+                'secure' => $params['secure'],
+                'httponly' => $params['httponly'],
+                'samesite' => $params['samesite'] ?? 'Lax',
+            ]);
+        }
         respond(['ok' => true]);
     }
 

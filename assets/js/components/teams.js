@@ -1,4 +1,6 @@
 // assets/js/components/teams.js
+// Vista de equipos: renderiza el listado, el detalle competitivo y los
+// diálogos usados para crear, configurar y reorganizar miembros.
 
 // ---------------------------------------------
 // UTILIDAD: Modal de confirmación personalizado

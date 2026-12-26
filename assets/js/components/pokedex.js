@@ -1,3 +1,5 @@
+// Vista Pokédex: conserva filtros/paginación y renderiza la cuadrícula y el
+// panel de detalle consumiendo los datos que prepara la API.
 const PokedexState = {
   items: [],
   sourceItems: [],

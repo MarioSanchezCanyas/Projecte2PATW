@@ -2,6 +2,8 @@
 // api/teams.php
 require_once __DIR__ . '/db.php';
 
+// Reglas de equipos: valida nombres, tamaños y configuraciones competitivas,
+// calcula estadísticas finales y comprueba la propiedad antes de modificar.
 header('Content-Type: application/json; charset=utf-8');
 
 // ---------- Validaciones y cálculos ----------

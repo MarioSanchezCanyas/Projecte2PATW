@@ -1,3 +1,5 @@
+// Vista de autenticación: presenta registro, acceso y OAuth y convierte
+// errores técnicos en mensajes comprensibles para el usuario.
 function showAuthError(elementId, code, message) {
   const el = document.getElementById(elementId);
   if (!el) return;
@@ -29,7 +31,7 @@ function renderLogin(app) {
     <div class="max-w-md mx-auto py-8 md:py-16">
       <div class="text-center mb-8">
         <div class="flex items-center justify-center gap-2 mb-6">
-          <span class="poke-ball"></span>
+          <img src="assets/img/logo.png" class="poke-ball" alt="" aria-hidden="true" />
           <span class="font-extrabold text-2xl">Poké<span class="text-primary">Manager</span></span>
         </div>
         <p class="text-primary text-xs font-bold tracking-widest mb-2">BIENVENIDO DE NUEVO</p>
@@ -149,7 +151,7 @@ function showRegister() {
     <div class="max-w-md mx-auto py-8 md:py-16">
       <div class="text-center mb-8">
         <div class="flex items-center justify-center gap-2 mb-6">
-          <span class="poke-ball"></span>
+          <img src="assets/img/logo.png" class="poke-ball" alt="" aria-hidden="true" />
           <span class="font-extrabold text-2xl">Poké<span class="text-primary">Manager</span></span>
         </div>
         <p class="text-primary text-xs font-bold tracking-widest mb-2">PRIMERA VEZ</p>

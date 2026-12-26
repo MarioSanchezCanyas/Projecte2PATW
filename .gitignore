@@ -1,5 +1,10 @@
 # ----- Configuración con secretos (NUNCA subir) -----
 api/config.php
+api/*.local.php
+credentials*.json
+secrets*.json
+*.pem
+*.key
 .env
 .env.*
 !.env.example
