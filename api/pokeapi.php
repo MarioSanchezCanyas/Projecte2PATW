@@ -13,29 +13,15 @@ function pokeapi_get(string $path): ?array {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => 5,
         CURLOPT_TIMEOUT        => 20,
-        CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_USERAGENT      => 'PokeManager/1.0 (educational)',
     ]);
     $resp   = curl_exec($ch);
     $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $err    = curl_error($ch);
     curl_close($ch);
 
-    if ($resp === false) {
-        error_log('pokeapi.php: PokéAPI request failed: ' . $err);
-        return null;
-    }
-    if ($status >= 500) error_log('pokeapi.php: PokéAPI returned HTTP ' . $status . '.');
-    if ($status >= 400) return null;
-    $data = json_decode($resp, true);
-    if (json_last_error() !== JSON_ERROR_NONE || !is_array($data)) {
-        error_log('pokeapi.php: PokéAPI returned invalid JSON.');
-        return null;
-    }
-    return $data;
+    if ($resp === false || $status >= 400) return null;
+    return json_decode($resp, true);
 }
 
 function map_pokemon_to_cache(array $raw): array {

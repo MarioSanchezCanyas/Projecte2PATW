@@ -96,22 +96,10 @@ function filterPokemon(items) {
 
 function renderTypeBadges(types, big = false) {
   return (types || []).map(t => {
-    const rawSlug = typeof t === 'string' ? t : t?.type?.name;
-    const knownType = typeof rawSlug === 'string' && Object.prototype.hasOwnProperty.call(TYPE_MAP, rawSlug);
-    const slug = knownType ? rawSlug : 'unknown';
-    const label = knownType ? TYPE_MAP[slug] : (typeof rawSlug === 'string' ? rawSlug : 'Desconocido');
-    return `<span class="type-badge type-${slug} ${big ? 'text-xs px-3 py-1' : ''}">${escapeHtml(label)}</span>`;
+    const slug = t.type?.name || t;
+    const label = TYPE_MAP[slug] || slug;
+    return `<span class="type-badge type-${slug} ${big ? 'text-xs px-3 py-1' : ''}">${label}</span>`;
   }).join(' ');
-}
-
-function safePokemonImageUrl(value) {
-  if (typeof value !== 'string' || value.trim() === '') return '';
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' ? url.href : '';
-  } catch {
-    return '';
-  }
 }
 
 function getTypeFilterFromQuery(query) {
@@ -381,21 +369,21 @@ function renderGrid() {
     const isFav = State.favorites.has(p.pokemon_id);
     const isSel = PokedexState.selected?.pokemon_id === p.pokemon_id;
     return `
-      <article class="poke-card ${isSel ? 'selected' : ''}" data-id="${escapeHtml(p.pokemon_id)}">
+      <article class="poke-card ${isSel ? 'selected' : ''}" data-id="${p.pokemon_id}">
         <div class="flex items-start justify-between mb-2">
           <span class="text-[11px] text-gray-400 font-semibold">#${String(p.pokemon_id).padStart(4,'0')}</span>
-          <button type="button" class="fav-btn ${isFav ? 'active' : ''}" data-fav="${escapeHtml(p.pokemon_id)}"
-                  aria-pressed="${isFav}" aria-label="${isFav ? 'Quitar' : 'Añadir'} a favoritos a ${escapeHtml(p.name)}">
+          <button type="button" class="fav-btn ${isFav ? 'active' : ''}" data-fav="${p.pokemon_id}"
+                  aria-pressed="${isFav}" aria-label="${isFav ? 'Quitar' : 'Añadir'} a favoritos a ${p.name}">
             <i class="fa-${isFav ? 'solid' : 'regular'} fa-heart"></i>
           </button>
         </div>
-        <button type="button" data-detail="${escapeHtml(p.pokemon_id)}" aria-pressed="${isSel}"
-                aria-label="Ver detalles de ${escapeHtml(p.name)}, Pokémon número ${escapeHtml(p.pokemon_id)}"
+        <button type="button" data-detail="${p.pokemon_id}" aria-pressed="${isSel}"
+                aria-label="Ver detalles de ${p.name}, Pokémon número ${p.pokemon_id}"
                 class="pokemon-detail-button w-full text-left">
           <div class="flex justify-center py-2">
-            <img src="${escapeHtml(safePokemonImageUrl(p.sprite_default))}" alt="" class="w-20 h-20 object-contain" loading="lazy" />
+            <img src="${p.sprite_default || ''}" alt="" class="w-20 h-20 object-contain" loading="lazy" />
           </div>
-          <p class="font-semibold capitalize text-sm mt-1 mb-2 text-gray-800">${escapeHtml(p.name)}</p>
+          <p class="font-semibold capitalize text-sm mt-1 mb-2 text-gray-800">${p.name}</p>
           <div class="flex flex-wrap gap-1">${renderTypeBadges(p.types)}</div>
         </button>
       </article>
@@ -520,19 +508,19 @@ async function showDetail(id) {
             <i class="fa-solid fa-xmark"></i>
           </button>
           <button type="button" class="fav-btn ${isFav ? 'active' : ''}" id="detail-fav"
-                  aria-pressed="${isFav}" aria-label="${isFav ? 'Quitar' : 'Añadir'} a favoritos a ${escapeHtml(p.name)}">
+                  aria-pressed="${isFav}" aria-label="${isFav ? 'Quitar' : 'Añadir'} a favoritos a ${p.name}">
             <i class="fa-${isFav ? 'solid' : 'regular'} fa-heart"></i>
           </button>
         </div>
         <div class="text-center">
-          <img id="detail-sprite" src="${escapeHtml(safePokemonImageUrl(p.sprite_default))}" alt="${escapeHtml(p.name)}"
+          <img id="detail-sprite" src="${p.sprite_default}" alt="${p.name}"
                class="w-32 h-32 mx-auto object-contain" />
           <div class="inline-flex mt-2 rounded-md border border-gray-200 bg-gray-50 p-0.5 text-xs">
             <button type="button" id="sprite-normal" aria-pressed="true" class="sprite-mode px-3 py-1.5 rounded bg-white shadow-sm font-semibold text-navy">Normal</button>
             <button type="button" id="sprite-shiny" aria-pressed="false" class="sprite-mode px-3 py-1.5 rounded text-gray-500 font-semibold">Variocolor</button>
           </div>
         </div>
-        <h2 class="text-2xl font-extrabold capitalize text-center mt-2">${escapeHtml(p.name)}</h2>
+        <h2 class="text-2xl font-extrabold capitalize text-center mt-2">${p.name}</h2>
         <div class="flex flex-wrap justify-center gap-2 mt-2">
           ${renderTypeBadges(p.types, true)}
         </div>
@@ -575,7 +563,7 @@ async function showDetail(id) {
     const detailSprite = document.getElementById('detail-sprite');
     ['normal', 'shiny'].forEach(mode => {
       document.getElementById(`sprite-${mode}`).addEventListener('click', () => {
-        detailSprite.src = safePokemonImageUrl(mode === 'shiny' && p.sprite_shiny ? p.sprite_shiny : p.sprite_default);
+        detailSprite.src = mode === 'shiny' && p.sprite_shiny ? p.sprite_shiny : p.sprite_default;
         document.querySelectorAll('.sprite-mode').forEach(button => {
           button.classList.remove('bg-white', 'shadow-sm', 'text-navy');
           button.classList.add('text-gray-500');

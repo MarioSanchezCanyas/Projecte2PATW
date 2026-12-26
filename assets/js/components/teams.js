@@ -15,9 +15,9 @@ function showConfirm(title, message) {
           <div class="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center shrink-0">
             <i class="fa-solid fa-triangle-exclamation text-lg"></i>
           </div>
-          <h3 class="text-lg font-extrabold text-navy">${escapeHtml(title)}</h3>
+          <h3 class="text-lg font-extrabold text-navy">${title}</h3>
         </div>
-        <p class="text-gray-500 text-sm mb-6">${escapeHtml(message)}</p>
+        <p class="text-gray-500 text-sm mb-6">${message}</p>
         <div class="flex gap-2 justify-end">
           <button id="btn-cancel" class="px-4 py-2 rounded-lg border border-gray-200 text-gray-600 font-semibold text-sm hover:bg-gray-50 transition">Cancelar</button>
           <button id="btn-confirm" class="px-4 py-2 rounded-lg bg-primary hover:bg-primary-dark text-white font-semibold text-sm transition">Sí, continuar</button>
@@ -104,7 +104,7 @@ function renderTeamCard(t) {
     const m = members.find(x => x.slot === i + 1);
     if (m && m.pokemon_cache) {
       const sprite = m.is_shiny ? (m.pokemon_cache.sprite_shiny || m.pokemon_cache.sprite_default) : m.pokemon_cache.sprite_default;
-      slots.push(`<div class="slot filled" aria-label="${escapeHtml(m.pokemon_cache.name)}"><img src="${escapeHtml(safeImageUrl(sprite || ''))}" alt="" class="w-full h-full object-contain" /></div>`);
+      slots.push(`<div class="slot filled" aria-label="${escapeHtml(m.pokemon_cache.name)}"><img src="${escapeHtml(sprite || '')}" alt="" class="w-full h-full object-contain" /></div>`);
     } else {
       slots.push(`
         <div class="slot slot-empty" aria-label="Plaza ${i + 1} vacía">
@@ -405,7 +405,7 @@ async function renderTeamDetail(app, teamId, editMode = false) {
     if (editMode) document.getElementById('delete-team').addEventListener('click', async () => {
       const confirmed = await showConfirm(
         'Eliminar equipo',
-        `¿Estás seguro de que quieres eliminar el equipo "${team.name}"? Esta acción no se puede deshacer.`
+        `¿Estás seguro de que quieres eliminar el equipo "${escapeHtml(team.name)}"? Esta acción no se puede deshacer.`
       );
       if (!confirmed) return;
 
@@ -552,10 +552,10 @@ async function pickPokemonForTeam(teamId, slot, onSaveCallback) {
         return;
       }
       results.innerHTML = list.map(p => `
-        <button data-pick="${escapeHtml(p.pokemon_id)}" class="poke-card text-left">
+        <button data-pick="${p.pokemon_id}" class="poke-card text-left">
           <div class="text-[11px] text-gray-400 font-semibold">#${String(p.pokemon_id).padStart(4,'0')}</div>
-          <img src="${escapeHtml(safeImageUrl(p.sprite_default || ''))}" alt="${escapeHtml(p.name)}" class="w-20 h-20 object-contain mx-auto my-2" />
-          <p class="font-semibold capitalize text-sm text-gray-800 truncate">${escapeHtml(p.name)}</p>
+          <img src="${p.sprite_default || ''}" alt="${p.name}" class="w-20 h-20 object-contain mx-auto my-2" />
+          <p class="font-semibold capitalize text-sm text-gray-800 truncate">${p.name}</p>
           <div class="flex flex-wrap gap-1 mt-2">${renderTypeBadges(p.types)}</div>
         </button>
       `).join('');
@@ -902,7 +902,7 @@ window.openAddPokemonToTeam = async function(pokemonId) {
         <h2 id="choose-team-title" class="text-xl font-extrabold mb-4">Añadir a un equipo</h2>
         <div class="space-y-2">
           ${teams.map(t => `
-            <button type="button" data-team="${escapeHtml(t.id)}" data-size="${escapeHtml(t.max_size)}"
+            <button type="button" data-team="${t.id}" data-size="${t.max_size}"
                     ${((t.members || []).length >= t.max_size) ? 'disabled' : ''}
                     aria-label="${escapeHtml(t.name)}: ${(t.members || []).length} de ${t.max_size} Pokémon${((t.members || []).length >= t.max_size) ? ', equipo completo' : ''}"
                     class="w-full min-h-14 text-left px-4 py-3 rounded-lg border border-gray-300 hover:border-primary hover:bg-red-50 transition disabled:cursor-not-allowed disabled:opacity-60">

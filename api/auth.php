@@ -24,70 +24,41 @@ function character_length(string $value): int {
 try {
     if ($action === 'oauth_exchange' && $method === 'POST') {
         $b = json_body();
-        $accessToken = trim(require_string_value($b['access_token'] ?? '', 'El token de acceso'));
+        $accessToken = trim((string)($b['access_token'] ?? ''));
         if (!$accessToken) throw new AuthException('Token OAuth no proporcionado', 'AUTH-001', 401);
 
         $cfg = $GLOBALS['PM_CFG'];
-        $supabaseUrl = trim((string)($cfg['supabase_url'] ?? ''));
-        $anonKey = trim((string)($cfg['supabase_anon_key'] ?? ''));
-        if (
-            !filter_var($supabaseUrl, FILTER_VALIDATE_URL) ||
-            strtolower((string)parse_url($supabaseUrl, PHP_URL_SCHEME)) !== 'https' ||
-            $anonKey === ''
-        ) {
-            throw new AuthException('No se pudo validar la sesión OAuth', 'AUTH-002', 500);
-        }
-        $ch = curl_init(rtrim($supabaseUrl, '/') . '/auth/v1/user');
+        $ch = curl_init(rtrim($cfg['supabase_url'], '/') . '/auth/v1/user');
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 5,
-            CURLOPT_TIMEOUT => 15,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_HTTPHEADER => [
-                'apikey: ' . $anonKey,
+                'apikey: ' . ($cfg['supabase_anon_key'] ?: ''),
                 'Authorization: Bearer ' . $accessToken,
             ],
         ]);
         $response = curl_exec($ch);
         $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlError = curl_error($ch);
         curl_close($ch);
-        if ($response === false) {
-            error_log('auth.php: OAuth identity request failed: ' . $curlError);
-            throw new AuthException('No se pudo validar la sesión OAuth', 'AUTH-002', 500);
-        }
         if ($status !== 200) throw new AuthException('No se pudo validar la sesión OAuth', 'AUTH-002', 401);
 
         $authUser = json_decode((string)$response, true);
         $authId = $authUser['id'] ?? null;
-        $emailValue = $authUser['email'] ?? null;
-        if (
-            !is_string($authId) ||
-            !preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i', $authId) ||
-            !is_string($emailValue)
-        ) {
-            throw new AuthException('La cuenta OAuth no contiene identidad válida', 'AUTH-003', 401);
-        }
-        $email = trim($emailValue);
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            throw new AuthException('La cuenta OAuth no contiene identidad válida', 'AUTH-003', 401);
-        }
+        $email = trim((string)($authUser['email'] ?? ''));
+        if (!$authId || !$email) throw new AuthException('La cuenta OAuth no contiene identidad válida', 'AUTH-003', 401);
 
         $rows = Supabase::select('users', [
-            'id' => postgrest_eq((string)$authId),
+            'id' => 'eq.' . $authId,
             'select' => 'id,username,email',
         ]);
         if (!$rows) {
             $rows = Supabase::select('users', [
-                'email' => postgrest_eq($email),
+                'email' => 'eq.' . $email,
                 'select' => 'id,username,email',
             ]);
         }
         if (!$rows) {
-            $metadata = is_array($authUser['user_metadata'] ?? null) ? $authUser['user_metadata'] : [];
-            $candidateName = $metadata['full_name'] ?? $metadata['name'] ?? explode('@', $email)[0];
-            $username = is_string($candidateName) ? trim($candidateName) : '';
+            $metadata = $authUser['user_metadata'] ?? [];
+            $username = trim((string)($metadata['full_name'] ?? $metadata['name'] ?? explode('@', $email)[0]));
             if (strlen($username) < 3) $username = 'Entrenador';
             $inserted = Supabase::insert('users', [[
                 'id' => $authId,
@@ -110,28 +81,20 @@ try {
 
     if ($action === 'register' && $method === 'POST') {
         $b = json_body();
-        $username = trim(require_string_value($b['username'] ?? '', 'El nombre'));
-        $email    = trim(require_string_value($b['email'] ?? '', 'El correo electrónico'));
-        $password = require_string_value($b['password'] ?? '', 'La contraseña');
+        $username = trim($b['username'] ?? '');
+        $email    = trim($b['email']    ?? '');
+        $password = (string)($b['password'] ?? '');
 
         $usernameLength = character_length($username);
         if ($usernameLength < 3) throw new Exception('El nombre debe tener al menos 3 caracteres.', 400);
         if ($usernameLength > 40) throw new Exception('El nombre no puede superar los 40 caracteres.', 400);
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new Exception('Escribe un correo electrónico válido.', 400);
-        if (strlen($email) > 254) throw new Exception('El correo electrónico es demasiado largo.', 400);
-        $passwordLength = character_length($password);
-        if ($passwordLength < 6) throw new Exception('La contraseña debe tener al menos 6 caracteres.', 400);
-        if ($passwordLength > 1024) throw new Exception('La contraseña es demasiado larga.', 400);
+        if (character_length($password) < 6) throw new Exception('La contraseña debe tener al menos 6 caracteres.', 400);
 
-        $existingByUsername = Supabase::select('users', [
-            'username' => postgrest_eq($username),
+        $existing = Supabase::select('users', [
+            'or' => "(username.eq.{$username},email.eq.{$email})",
             'select' => 'id',
         ]);
-        $existingByEmail = $existingByUsername ? [] : Supabase::select('users', [
-            'email' => postgrest_eq($email),
-            'select' => 'id',
-        ]);
-        $existing = $existingByUsername ?: $existingByEmail;
         if ($existing) throw new Exception('Ese nombre o correo ya está registrado. Prueba con otros datos.', 409);
 
         $rows = Supabase::insert('users', [[
@@ -144,17 +107,11 @@ try {
 
     if ($action === 'login' && $method === 'POST') {
         $b = json_body();
-        $email    = trim(require_string_value($b['email'] ?? '', 'El correo electrónico'));
-        $password = require_string_value($b['password'] ?? '', 'La contraseña');
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
-            throw new Exception('Escribe un correo electrónico válido.', 400);
-        }
-        if (character_length($password) > 1024) {
-            throw new Exception('La contraseña es demasiado larga.', 400);
-        }
+        $email    = trim($b['email']    ?? '');
+        $password = (string)($b['password'] ?? '');
 
         $rows = Supabase::select('users', [
-            'email'  => postgrest_eq($email),
+            'email'  => 'eq.' . $email,
             'select' => 'id,username,email,password_hash',
         ]);
         if (!$rows || !password_verify($password, $rows[0]['password_hash'])) {

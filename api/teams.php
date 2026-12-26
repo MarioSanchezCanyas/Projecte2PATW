@@ -8,22 +8,14 @@ header('Content-Type: application/json; charset=utf-8');
 
 // ---------- Validaciones y cálculos ----------
 
-function team_integer($value, string $label): int {
-    return parse_integer_value($value, $label);
-}
-
-function team_boolean($value, string $label): bool {
-    return parse_boolean_value($value, $label);
-}
-
 function validate_member_payload(array $b): void {
-    $level = team_integer($b['level'] ?? 50, 'El nivel');
+    $level = (int)($b['level'] ?? 50);
     if ($level < 1 || $level > 100) throw new Exception('El nivel debe estar entre 1 y 100.');
 
     $sumEv = 0;
     foreach (['hp','atk','def','spa','spd','spe'] as $s) {
-        $iv = team_integer($b["iv_$s"] ?? 31, "El IV de $s");
-        $ev = team_integer($b["ev_$s"] ?? 0, "El EV de $s");
+        $iv = (int)($b["iv_$s"] ?? 31);
+        $ev = (int)($b["ev_$s"] ?? 0);
         if ($iv < 0 || $iv > 31) throw new Exception("El IV de $s debe estar entre 0 y 31.");
         if ($ev < 0 || $ev > 252) throw new Exception("El EV de $s debe estar entre 0 y 252.");
         $sumEv += $ev;
@@ -117,8 +109,8 @@ try {
     // CREATE
     if ($action === 'create' && $method === 'POST') {
         $b = json_body();
-        $name    = trim(require_string_value($b['name'] ?? '', 'El nombre del equipo'));
-        $maxSize = team_integer($b['max_size'] ?? 6, 'El tamaño del equipo');
+        $name    = trim((string)($b['name'] ?? ''));
+        $maxSize = (int)($b['max_size'] ?? 6);
         validate_team_name($name);
         if ($maxSize < 1 || $maxSize > 6) throw new Exception('El equipo debe tener entre 1 y 6 plazas.');
 
@@ -134,7 +126,6 @@ try {
     if ($action === 'get' && $method === 'GET') {
         $teamId = $_GET['id'] ?? '';
         if (!$teamId) throw new Exception('Falta el identificador del equipo.');
-        $teamId = validate_uuid($teamId, 'El identificador del equipo');
         respond(team_with_members($uid, $teamId));
     }
 
@@ -145,7 +136,6 @@ try {
         $name    = $b['name'] ?? null;
         $maxSize = $b['max_size'] ?? null;
         if (!$teamId) throw new Exception('Falta el identificador del equipo.');
-        $teamId = validate_uuid($teamId, 'El identificador del equipo');
 
         $ownedTeam = Supabase::select('teams', [
             'id' => 'eq.' . $teamId,
@@ -156,12 +146,12 @@ try {
 
         $patch = [];
         if ($name !== null) {
-            $name = trim(require_string_value($name, 'El nombre del equipo'));
+            $name = trim((string)$name);
             validate_team_name($name);
             $patch['name'] = $name;
         }
         if ($maxSize !== null) {
-            $maxSize = team_integer($maxSize, 'El tamaño del equipo');
+            $maxSize = (int)$maxSize;
             if ($maxSize < 1 || $maxSize > 6) throw new Exception('El equipo debe tener entre 1 y 6 plazas.');
             $members = Supabase::select('team_pokemon', [
                 'team_id' => 'eq.' . $teamId,
@@ -185,7 +175,6 @@ try {
         $b = json_body();
         $teamId = $b['id'] ?? ($_GET['id'] ?? '');
         if (!$teamId) throw new Exception('Falta el identificador del equipo.');
-        $teamId = validate_uuid($teamId, 'El identificador del equipo');
         Supabase::delete('teams', ['id' => 'eq.' . $teamId, 'user_id' => 'eq.' . $uid]);
         respond(['ok' => true]);
     }
@@ -194,15 +183,11 @@ try {
     if ($action === 'add_member' && $method === 'POST') {
         $b = json_body();
         $teamId    = $b['team_id']    ?? '';
-        if (!$teamId || !isset($b['pokemon_id'], $b['slot'], $b['nature_id'])) {
+        $pokemonId = (int)($b['pokemon_id'] ?? 0);
+        $slot      = (int)($b['slot'] ?? 0);
+        $natureId  = (int)($b['nature_id'] ?? 0);
+        if (!$teamId || !$pokemonId || !$slot || !$natureId) {
             throw new Exception('Faltan datos obligatorios para añadir el Pokémon.');
-        }
-        $teamId = validate_uuid($teamId, 'El identificador del equipo');
-        $pokemonId = team_integer($b['pokemon_id'], 'El identificador del Pokémon');
-        $slot = team_integer($b['slot'], 'La plaza del equipo');
-        $natureId = team_integer($b['nature_id'], 'La naturaleza');
-        if ($pokemonId < 1 || $slot < 1 || $natureId < 1) {
-            throw new Exception('Los identificadores y la plaza deben ser positivos.', 400);
         }
 
         $teamRows = Supabase::select('teams', ['id' => 'eq.' . $teamId, 'user_id' => 'eq.' . $uid]);
@@ -212,12 +197,6 @@ try {
         if ($slot < 1 || $slot > (int)$team['max_size']) {
             throw new Exception("La plaza debe estar entre 1 y " . $team['max_size'] . ".");
         }
-        $occupiedSlot = Supabase::select('team_pokemon', [
-            'team_id' => 'eq.' . $teamId,
-            'slot' => 'eq.' . $slot,
-            'select' => 'id',
-        ]);
-        if ($occupiedSlot) throw new Exception('La plaza seleccionada ya está ocupada.', 409);
 
         $pokemonRows = Supabase::select('pokemon_cache', ['pokemon_id' => 'eq.' . $pokemonId]);
         if (!$pokemonRows) throw new Exception('No se encontró el Pokémon. Vuelve a buscarlo e inténtalo de nuevo.', 404);
@@ -226,14 +205,6 @@ try {
         if (!$natureRows) throw new Exception('No se encontró la naturaleza seleccionada.', 404);
 
         validate_member_payload($b);
-        $heldItemId = null;
-        if (isset($b['held_item_id']) && $b['held_item_id'] !== '') {
-            $heldItemId = team_integer($b['held_item_id'], 'El objeto');
-            if ($heldItemId < 1 || !Supabase::select('items_cache', ['item_id' => 'eq.' . $heldItemId, 'select' => 'item_id'])) {
-                throw new Exception('No se encontró el objeto seleccionado.', 404);
-            }
-        }
-        $isShiny = team_boolean($b['is_shiny'] ?? false, 'La variante del Pokémon');
 
         $row = [
             'team_id'       => $teamId,
@@ -241,8 +212,8 @@ try {
             'slot'          => $slot,
             'level'         => (int)($b['level'] ?? 50),
             'nature_id'     => $natureId,
-            'held_item_id'  => $heldItemId,
-            'is_shiny'      => $isShiny,
+            'held_item_id'  => !empty($b['held_item_id']) ? (int)$b['held_item_id'] : null,
+            'is_shiny'      => !empty($b['is_shiny']),
             'iv_hp'  => (int)($b['iv_hp']  ?? 31), 'iv_atk' => (int)($b['iv_atk'] ?? 31),
             'iv_def' => (int)($b['iv_def'] ?? 31), 'iv_spa' => (int)($b['iv_spa'] ?? 31),
             'iv_spd' => (int)($b['iv_spd'] ?? 31), 'iv_spe' => (int)($b['iv_spe'] ?? 31),
@@ -260,7 +231,6 @@ try {
         $b = json_body();
         $memberId = $b['id'] ?? '';
         if (!$memberId) throw new Exception('Falta el identificador del Pokémon del equipo.');
-        $memberId = validate_uuid($memberId, 'El identificador del Pokémon del equipo');
 
         // Verifica propiedad
         $rows = Supabase::select('team_pokemon', [
@@ -273,28 +243,13 @@ try {
         validate_member_payload($b);
 
         $patch = [];
-        if (array_key_exists('level', $b)) $patch['level'] = team_integer($b['level'], 'El nivel');
-        if (array_key_exists('nature_id', $b)) {
-            $natureId = team_integer($b['nature_id'], 'La naturaleza');
-            if ($natureId < 1 || !Supabase::select('natures', ['id' => 'eq.' . $natureId, 'select' => 'id'])) {
-                throw new Exception('No se encontró la naturaleza seleccionada.', 404);
-            }
-            $patch['nature_id'] = $natureId;
+        foreach (['level','nature_id','held_item_id','is_shiny'] as $k) {
+            if (array_key_exists($k, $b)) $patch[$k] = $b[$k];
         }
-        if (array_key_exists('held_item_id', $b)) {
-            $itemId = $b['held_item_id'] === null || $b['held_item_id'] === ''
-                ? null
-                : team_integer($b['held_item_id'], 'El objeto');
-            if ($itemId !== null && ($itemId < 1 || !Supabase::select('items_cache', ['item_id' => 'eq.' . $itemId, 'select' => 'item_id']))) {
-                throw new Exception('No se encontró el objeto seleccionado.', 404);
-            }
-            $patch['held_item_id'] = $itemId;
-        }
-        if (array_key_exists('is_shiny', $b)) $patch['is_shiny'] = team_boolean($b['is_shiny'], 'La variante del Pokémon');
         foreach (['iv','ev'] as $prefix) {
             foreach (['hp','atk','def','spa','spd','spe'] as $s) {
                 $k = "{$prefix}_{$s}";
-                if (array_key_exists($k, $b)) $patch[$k] = team_integer($b[$k], "El campo $k");
+                if (array_key_exists($k, $b)) $patch[$k] = (int)$b[$k];
             }
         }
         if (!$patch) throw new Exception('No hay cambios que guardar.');
@@ -308,7 +263,6 @@ try {
         $b = json_body();
         $memberId = $b['id'] ?? ($_GET['id'] ?? '');
         if (!$memberId) throw new Exception('Falta el identificador del Pokémon del equipo.');
-        $memberId = validate_uuid($memberId, 'El identificador del Pokémon del equipo');
 
         $rows = Supabase::select('team_pokemon', [
             'id'     => 'eq.' . $memberId,

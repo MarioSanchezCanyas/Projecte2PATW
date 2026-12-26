@@ -41,19 +41,6 @@ El frontend combina utilidades Tailwind para el layout general con componentes
 Bootstrap 5.3.3 para formularios, alertas y paginación. No se carga el JavaScript
 de Bootstrap; los modales y la navegación conservan su implementación actual.
 
-## Credenciales y acceso a datos
-
-El backend requiere `api/config.php` con la clave `service_role` de Supabase.
-Ese archivo está excluido de Git y protegido contra acceso HTTP directo mediante
-`api/.htaccess`. La clave solo se usa en PHP; nunca debe copiarse a `index.html`
-ni a otro recurso público. Si falta, las operaciones de persistencia fallan de
-forma cerrada en vez de recurrir a la clave pública `anon`.
-
-La aplicación autoriza las operaciones privadas en PHP usando la sesión y la
-propiedad de cada registro. `sql/supabase_rls_authorization.sql` es una medida
-adicional para restringir el acceso directo a Supabase; no se debe considerar
-activa hasta comprobar su configuración en el proyecto desplegado.
-
 ## Base de dades
 
 El fitxer [supabase_schema_reference.sql](sql/supabase_schema_reference.sql) és una referència de l'estructura publicada al projecte Supabase. Està marcat com a context i **no està pensat per executar-se**: Supabase pot exportar l'ordre i les taules sense que aquest SQL sigui un script d'instal·lació fiable. No conté dades d'usuaris ni claus.
