@@ -46,6 +46,22 @@ const FAVORITE_STAT_FILTERS = [
   ['base_spa', 'Ataque especial'], ['base_spd', 'Defensa especial'], ['base_spe', 'Velocidad']
 ];
 
+function escapeFavoriteHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+}
+
+function safeFavoriteImageUrl(value) {
+  if (typeof value !== 'string' || value.trim() === '') return '';
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
 async function renderFavorites(app) {
   if (showFavoriteDetail.keyHandler) {
     window.removeEventListener('keydown', showFavoriteDetail.keyHandler);
@@ -300,17 +316,17 @@ function renderFavoriteGrid(app) {
         <article class="poke-card ${selected ? 'selected' : ''}">
           <div class="flex items-start justify-between">
             <span class="text-xs font-semibold text-gray-400">#${String(favorite.pokemon_id).padStart(4, '0')}</span>
-            <button type="button" class="fav-btn active" data-unfavorite="${favorite.pokemon_id}" aria-pressed="true"
-                    aria-label="Quitar a ${pokemon.name || 'este Pokémon'} de favoritos">
+            <button type="button" class="fav-btn active" data-unfavorite="${escapeFavoriteHtml(favorite.pokemon_id)}" aria-pressed="true"
+                    aria-label="Quitar a ${escapeFavoriteHtml(pokemon.name || 'este Pokémon')} de favoritos">
               <i class="fa-solid fa-heart" aria-hidden="true"></i>
             </button>
           </div>
-          <button type="button" class="pokemon-detail-button w-full text-left" data-favorite-detail="${favorite.pokemon_id}"
-                  aria-pressed="${selected}" aria-label="Ver detalles de ${pokemon.name || 'Pokémon'}">
+          <button type="button" class="pokemon-detail-button w-full text-left" data-favorite-detail="${escapeFavoriteHtml(favorite.pokemon_id)}"
+                  aria-pressed="${selected}" aria-label="Ver detalles de ${escapeFavoriteHtml(pokemon.name || 'Pokémon')}">
             <span class="flex justify-center py-2">
-              <img src="${pokemon.sprite_default || ''}" alt="" class="h-20 w-20 object-contain" loading="lazy" />
+              <img src="${escapeFavoriteHtml(safeFavoriteImageUrl(pokemon.sprite_default))}" alt="" class="h-20 w-20 object-contain" loading="lazy" />
             </span>
-            <span class="block truncate text-sm font-semibold capitalize text-gray-800">${pokemon.name || 'Pokémon'}</span>
+            <span class="block truncate text-sm font-semibold capitalize text-gray-800">${escapeFavoriteHtml(pokemon.name || 'Pokémon')}</span>
             <span class="mt-2 flex flex-wrap gap-1">${renderTypeBadges(pokemon.types)}</span>
           </button>
         </article>`;
@@ -426,13 +442,13 @@ async function showFavoriteDetail(id) {
           </button>
         </div>
         <div class="flex justify-end">
-          <button id="favorite-detail-remove" type="button" class="fav-btn active" aria-label="Quitar a ${pokemon.name} de favoritos">
+          <button id="favorite-detail-remove" type="button" class="fav-btn active" aria-label="Quitar a ${escapeFavoriteHtml(pokemon.name)} de favoritos">
             <i class="fa-solid fa-heart" aria-hidden="true"></i>
           </button>
         </div>
         <div class="text-center">
-          <img id="favorite-detail-sprite" src="${isShiny && pokemon.sprite_shiny ? pokemon.sprite_shiny : pokemon.sprite_default || ''}"
-               alt="${pokemon.name}" class="mx-auto h-32 w-32 object-contain" />
+          <img id="favorite-detail-sprite" src="${escapeFavoriteHtml(safeFavoriteImageUrl(isShiny && pokemon.sprite_shiny ? pokemon.sprite_shiny : pokemon.sprite_default))}"
+               alt="${escapeFavoriteHtml(pokemon.name)}" class="mx-auto h-32 w-32 object-contain" />
           <div class="mt-2 inline-flex rounded-md border border-gray-200 bg-gray-50 p-0.5 text-xs">
             <button type="button" data-favorite-sprite="normal" aria-pressed="${!isShiny}"
                     class="favorite-sprite-mode rounded px-3 py-1.5 font-semibold ${!isShiny ? 'bg-white text-navy shadow-sm' : 'text-gray-500'}">Normal</button>
@@ -440,7 +456,7 @@ async function showFavoriteDetail(id) {
                     class="favorite-sprite-mode rounded px-3 py-1.5 font-semibold ${isShiny ? 'bg-white text-navy shadow-sm' : 'text-gray-500'}">Variocolor</button>
           </div>
         </div>
-        <h2 class="mt-2 text-center text-2xl font-extrabold capitalize">${pokemon.name}</h2>
+        <h2 class="mt-2 text-center text-2xl font-extrabold capitalize">${escapeFavoriteHtml(pokemon.name)}</h2>
         <div class="mt-2 flex flex-wrap justify-center gap-2">${renderTypeBadges(pokemon.types, true)}</div>
         <div class="mt-3 flex justify-center gap-2 text-[11px] text-gray-500">
           <span>Altura: ${height > 0 ? (height / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' m' : 'No disponible'}</span>
@@ -476,7 +492,7 @@ async function showFavoriteDetail(id) {
       button.addEventListener('click', () => {
         FavoritesState.shiny = button.dataset.favoriteSprite === 'shiny';
         const sprite = document.getElementById('favorite-detail-sprite');
-        sprite.src = FavoritesState.shiny && pokemon.sprite_shiny ? pokemon.sprite_shiny : pokemon.sprite_default || '';
+        sprite.src = safeFavoriteImageUrl(FavoritesState.shiny && pokemon.sprite_shiny ? pokemon.sprite_shiny : pokemon.sprite_default);
         document.querySelectorAll('[data-favorite-sprite]').forEach(mode => {
           const active = mode === button;
           mode.setAttribute('aria-pressed', String(active));
@@ -603,9 +619,9 @@ function renderFavoritePickerCards() {
     const isFav = State.favorites.has(p.pokemon_id);
     return `
       <div class="rounded-xl border border-gray-100 p-3 text-center ${isFav ? 'bg-red-50' : 'bg-white'}">
-        <img src="${p.sprite_default || ''}" alt="${p.name}" class="mx-auto h-20 w-20 object-contain" loading="lazy" />
-        <p class="mt-1 truncate text-sm font-semibold capitalize">${p.name}</p>
-        <button type="button" data-picker-favorite="${p.pokemon_id}" ${isFav ? 'disabled' : ''}
+        <img src="${escapeFavoriteHtml(safeFavoriteImageUrl(p.sprite_default))}" alt="${escapeFavoriteHtml(p.name)}" class="mx-auto h-20 w-20 object-contain" loading="lazy" />
+        <p class="mt-1 truncate text-sm font-semibold capitalize">${escapeFavoriteHtml(p.name)}</p>
+        <button type="button" data-picker-favorite="${escapeFavoriteHtml(p.pokemon_id)}" ${isFav ? 'disabled' : ''}
                 class="mt-3 w-full rounded-lg ${isFav ? 'bg-gray-200 text-gray-500' : 'bg-primary text-white hover:bg-primary-dark'} py-2 text-xs font-semibold disabled:cursor-default">
           ${isFav ? 'Ya añadido' : 'Añadir'}
         </button>

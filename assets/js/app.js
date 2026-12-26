@@ -23,7 +23,6 @@ function userFacingError(error, fallback = 'No se pudo completar la acción. Int
     ['Credenciales incorrectas', 'El correo o la contraseña no son correctos. Revisa los datos e inténtalo de nuevo.'],
     ['No autenticado', 'Tu sesión ha caducado. Inicia sesión de nuevo.'],
     ['No has iniciado sesión.', 'Tu sesión ha caducado. Inicia sesión de nuevo.'],
-    ['Falta api/config.php. Copia config.example.php y rellénalo.', 'La aplicación no está configurada. Contacta con quien la administra.'],
     ['Nom massa curt', 'El nombre debe tener al menos 3 caracteres.'],
     ['Email invàlid', 'Escribe un correo electrónico válido.'],
     ['Contrasenya massa curta', 'La contraseña debe tener al menos 6 caracteres.'],

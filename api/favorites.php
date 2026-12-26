@@ -21,8 +21,8 @@ try {
 
     if ($method === 'POST') {
         $b = json_body();
-        $pokemonId = (int)($b['pokemon_id'] ?? 0);
-        $isShiny   = !empty($b['is_shiny']);
+        $pokemonId = parse_integer_value($b['pokemon_id'] ?? null, 'El identificador del Pokémon');
+        $isShiny   = parse_boolean_value($b['is_shiny'] ?? false, 'La variante del Pokémon');
         if ($pokemonId <= 0) respond(['error' => 'Indica un número de Pokémon válido.'], 400);
 
         // Asegura que el Pokémon existe en caché
@@ -40,7 +40,8 @@ try {
 
     if ($method === 'DELETE') {
         $b = json_body();
-        $pokemonId = (int)($b['pokemon_id'] ?? ($_GET['pokemon_id'] ?? 0));
+        $rawPokemonId = $b['pokemon_id'] ?? ($_GET['pokemon_id'] ?? null);
+        $pokemonId = parse_integer_value($rawPokemonId, 'El identificador del Pokémon');
         if ($pokemonId <= 0) respond(['error' => 'Indica un número de Pokémon válido.'], 400);
 
         Supabase::delete('favorites', [

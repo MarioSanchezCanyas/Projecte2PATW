@@ -5,9 +5,10 @@
 
 $cfgFile = __DIR__ . '/config.php';
 if (!file_exists($cfgFile)) {
+    error_log('api/db.php: server configuration is missing.');
     http_response_code(500);
-    header('Content-Type: application/json');
-    echo json_encode(['error' => 'Falta api/config.php. Copia config.example.php y rellénalo.']);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['error' => 'El servicio no está configurado. Contacta con quien lo administra.']);
     exit;
 }
 $GLOBALS['PM_CFG'] = require $cfgFile;
@@ -50,6 +51,35 @@ function require_auth(): string {
     return $uid;
 }
 
+function validate_uuid($value, string $field): string {
+    if (!is_string($value) || !preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i', $value)) {
+        throw new Exception($field . ' no es válido.', 400);
+    }
+    return $value;
+}
+
+function require_string_value($value, string $field): string {
+    if (!is_string($value)) throw new Exception($field . ' debe ser texto.', 400);
+    return $value;
+}
+
+function parse_integer_value($value, string $field): int {
+    if (is_int($value)) return $value;
+    if (is_string($value) && preg_match('/\A-?\d+\z/', $value)) return (int)$value;
+    throw new Exception($field . ' debe ser un número entero.', 400);
+}
+
+function parse_boolean_value($value, string $field): bool {
+    if (is_bool($value)) return $value;
+    if ($value === 0 || $value === 1 || $value === '0' || $value === '1') return (bool)$value;
+    throw new Exception($field . ' no es válido.', 400);
+}
+
+function postgrest_eq(string $value): string {
+    $escaped = str_replace(['\\', '"'], ['\\\\', '\\"'], $value);
+    return 'eq."' . $escaped . '"';
+}
+
 class DataAccessException extends RuntimeException {}
 
 function respond_api_error(Throwable $error, string $fallback, string $context): void {
@@ -80,15 +110,19 @@ class Supabase {
     private static function init(): void {
         if (self::$url !== null) return;
         $cfg = $GLOBALS['PM_CFG'];
-        self::$url = rtrim($cfg['supabase_url'], '/') . '/rest/v1';
-        self::$key = $cfg['supabase_service_key'] ?: $cfg['supabase_anon_key'];
+        $url = trim((string)($cfg['supabase_url'] ?? ''));
+        $key = trim((string)($cfg['supabase_service_key'] ?? ''));
+        $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+        if ($url === '' || !filter_var($url, FILTER_VALIDATE_URL) || $scheme !== 'https' || $key === '' || $key === 'YOUR_SERVER_SIDE_SERVICE_ROLE_KEY') {
+            throw new DataAccessException('Supabase server-side configuration is incomplete.');
+        }
+        self::$url = rtrim($url, '/') . '/rest/v1';
+        self::$key = $key;
     }
 
     private static function qs(array $params): string {
         if (!$params) return '';
-        $qs = http_build_query($params);
-        // PostgREST necesita paréntesis y comas literales en filtros tipo in.(1,2,3)
-        return str_replace(['%28','%29','%2C'], ['(',')',','], $qs);
+        return http_build_query($params, '', '&', PHP_QUERY_RFC3986);
     }
 
     private static function request(string $method, string $path, $body = null, array $query = [], array $extraHeaders = []): array {
@@ -110,6 +144,8 @@ class Supabase {
             CURLOPT_CUSTOMREQUEST  => $method,
             CURLOPT_HTTPHEADER     => $headers,
             CURLOPT_TIMEOUT        => 20,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
         ]);
         if ($body !== null) {
             curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body));
@@ -119,9 +155,17 @@ class Supabase {
         $err    = curl_error($ch);
         curl_close($ch);
 
-        if ($err) throw new DataAccessException('Supabase cURL: ' . $err);
+        if ($resp === false) {
+            throw new DataAccessException('Supabase cURL: ' . ($err ?: 'Unknown transport error'));
+        }
 
-        $data = $resp ? json_decode($resp, true) : null;
+        $data = null;
+        if ($resp !== '') {
+            $data = json_decode($resp, true);
+            if (json_last_error() !== JSON_ERROR_NONE || !is_array($data)) {
+                throw new DataAccessException('Supabase returned an invalid response.');
+            }
+        }
         if ($status >= 400) {
             $msg = is_array($data) ? ($data['message'] ?? json_encode($data)) : (string)$resp;
             throw new DataAccessException("Supabase error ({$status}): {$msg}");
