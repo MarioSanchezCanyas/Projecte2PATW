@@ -111,7 +111,9 @@ function syncAppShell() {
     if (mobileNameEl) mobileNameEl.textContent = name;
     const mobileInitialsEl = document.getElementById('mobile-user-initials');
     if (mobileInitialsEl) mobileInitialsEl.textContent = initials || 'PM';
-    document.getElementById('user-menu')?.setAttribute('aria-label', `Perfil de ${name}. Abrir opciones de sesión.`);
+    const profileLabel = `Perfil de ${name}. Abrir opciones de sesión.`;
+    document.getElementById('user-menu')?.setAttribute('aria-label', profileLabel);
+    document.getElementById('mobile-user-menu')?.setAttribute('aria-label', profileLabel);
   }
 }
 
@@ -204,19 +206,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
+  const profileButtons = ['user-menu', 'mobile-user-menu']
+    .map(id => document.getElementById(id))
+    .filter(Boolean);
+  let activeProfileButton = null;
   const closeLogoutConfirm = (restoreFocus = false) => {
     document.getElementById('logout-confirm')?.classList.add('hidden');
-    document.getElementById('user-menu')?.setAttribute('aria-expanded', 'false');
-    if (restoreFocus) document.getElementById('user-menu')?.focus();
+    profileButtons.forEach(button => button.setAttribute('aria-expanded', 'false'));
+    if (restoreFocus) activeProfileButton?.focus();
+    activeProfileButton = null;
   };
 
-  document.getElementById('user-menu')?.addEventListener('click', () => {
+  profileButtons.forEach(button => button.addEventListener('click', () => {
     const confirmPanel = document.getElementById('logout-confirm');
     const willOpen = confirmPanel?.classList.contains('hidden');
-    confirmPanel?.classList.toggle('hidden', !willOpen);
-    document.getElementById('user-menu')?.setAttribute('aria-expanded', String(Boolean(willOpen)));
-    if (willOpen) document.getElementById('logout-cancel')?.focus();
-  });
+    if (!willOpen) {
+      closeLogoutConfirm();
+      return;
+    }
+
+    activeProfileButton = button;
+    confirmPanel?.classList.remove('hidden');
+    profileButtons.forEach(profileButton => profileButton.setAttribute('aria-expanded', 'true'));
+    document.getElementById('logout-cancel')?.focus();
+  }));
 
   document.getElementById('logout-cancel')?.addEventListener('click', () => closeLogoutConfirm(true));
   document.getElementById('logout-confirm')?.addEventListener('keydown', (event) => {

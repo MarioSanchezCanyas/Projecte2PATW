@@ -638,7 +638,7 @@ async function openConfigMemberModal(teamId, pokemonId, slot, member = null, onS
         </div>
       </div>
       <form id="cfg-form" class="space-y-4">
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="config-nature" class="block text-xs font-semibold text-gray-700 mb-1">Naturaleza</label>
             <select id="config-nature" name="nature_id" required class="form-select w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">
@@ -655,21 +655,21 @@ async function openConfigMemberModal(teamId, pokemonId, slot, member = null, onS
               <input id="config-item" type="hidden" name="held_item_id" value="${escapeHtml(member?.held_item_id || '')}" />
               <div id="item-options" role="listbox" aria-label="Objetos equipables"
                    class="hidden absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg"></div>
-              <div id="selected-item-preview" class="hidden mt-2 rounded-lg border border-gray-100 bg-gray-50 p-3" aria-live="polite"></div>
+              <div id="selected-item-preview" class="hidden mt-2 w-full rounded-lg border border-gray-100 bg-gray-50 p-3" aria-live="polite"></div>
             </div>
           </div>
         </div>
 
-        <div class="grid grid-cols-6 gap-2">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           ${['hp','atk','def','spa','spd','spe'].map(s => `
-            <div class="text-center">
-              <label for="iv-${s}" class="stat-term block text-xs text-gray-700 font-semibold" title="${statDefinitions[s][1]}" aria-label="${statDefinitions[s][0]}: ${statDefinitions[s][1]}">
+            <div class="min-w-0 text-center">
+              <label for="iv-${s}" class="stat-term flex min-h-[2.5rem] items-center justify-center gap-1 text-center text-xs text-gray-700 font-semibold" title="${statDefinitions[s][1]}" aria-label="${statDefinitions[s][0]}: ${statDefinitions[s][1]}">
                 ${statDefinitions[s][0]}<i class="fa-solid fa-circle-info ml-1 text-[11px] text-gray-400" aria-hidden="true"></i>
               </label>
-              <input id="iv-${s}" name="iv_${s}" type="number" min="0" max="31" value="${member?.[`iv_${s}`] ?? 31}" required
+              <input id="iv-${s}" name="iv_${s}" type="number" min="0" max="31" inputmode="numeric" value="${member?.[`iv_${s}`] ?? 31}" required
                      aria-label="IV de ${statDefinitions[s][1]} (${statDefinitions[s][0]}, de 0 a 31)"
                      class="w-full mt-1 text-center px-1 py-1.5 border border-gray-300 rounded text-sm" />
-              <input id="ev-${s}" name="ev_${s}" type="number" min="0" max="252" value="${member?.[`ev_${s}`] ?? 0}" required
+              <input id="ev-${s}" name="ev_${s}" type="number" min="0" max="252" inputmode="numeric" value="${member?.[`ev_${s}`] ?? 0}" required
                      aria-label="EV de ${statDefinitions[s][1]} (${statDefinitions[s][0]}, de 0 a 252)"
                      class="ev-input w-full mt-1 text-center px-1 py-1.5 border border-gray-300 rounded text-sm" />
             </div>
@@ -720,7 +720,7 @@ async function openConfigMemberModal(teamId, pokemonId, slot, member = null, onS
         ${image
           ? `<img src="${escapeHtml(image)}" alt="" class="h-10 w-10 shrink-0 object-contain" />`
           : '<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-gray-400"><i class="fa-solid fa-box-open" aria-hidden="true"></i></span>'}
-        <div class="min-w-0">
+        <div class="min-w-0 flex-1">
           <p class="text-sm font-semibold text-navy">${escapeHtml(item.name || 'Objeto')}</p>
           <p class="mt-1 text-xs text-gray-600">${escapeHtml(item.description || 'Descripción no disponible.')}</p>
         </div>
@@ -832,13 +832,17 @@ async function openConfigMemberModal(teamId, pokemonId, slot, member = null, onS
     } else {
       totalDisplay.classList.replace('text-green-600', 'text-primary');
     }
-    const invalidInput = [...evInputs].find(input => !input.validity.valid);
+    const invalidInput = [...evInputs].find(input => input.value !== '' && !input.validity.valid);
     evValidation.textContent = invalidInput
       ? `El EV de ${invalidInput.getAttribute('aria-label').replace(/^EV de | \(.*$/g, '')} debe estar entre 0 y 252.`
       : total > 510 ? 'La suma de EV no puede superar 510. Reduce alguno de los valores.' : '';
   }
 
   function setupInput(input, max, isEv) {
+    input.addEventListener('focus', () => {
+      if (isEv && input.value === '0') input.value = '';
+      if (isEv) updateEvTotal();
+    });
     input.addEventListener('input', () => {
       input.setCustomValidity('');
       if (input.value !== '') {
@@ -846,6 +850,11 @@ async function openConfigMemberModal(teamId, pokemonId, slot, member = null, onS
         if (value < 0) input.value = '0';
         if (value > max) input.value = String(max);
       }
+      if (isEv) updateEvTotal();
+    });
+    input.addEventListener('blur', () => {
+      if (isEv && input.value === '') input.value = '0';
+      input.setCustomValidity('');
       if (isEv) updateEvTotal();
     });
     input.addEventListener('invalid', () => {
@@ -864,6 +873,10 @@ async function openConfigMemberModal(teamId, pokemonId, slot, member = null, onS
 
   wrap.querySelector('#cfg-form').onsubmit = async (e) => {
     e.preventDefault();
+    evInputs.forEach(input => {
+      if (input.value === '') input.value = '0';
+    });
+    updateEvTotal();
     const fd = new FormData(e.target);
     const invalidInput = e.target.querySelector('input:invalid');
     if (invalidInput) {
