@@ -31,6 +31,22 @@ function showConfirm(title, message) {
   });
 }
 
+async function confirmDeleteTeam(teamId, teamName, onDeleted) {
+  const confirmed = await showConfirm(
+    'Eliminar equipo',
+    `¿Estás seguro de que quieres eliminar el equipo "${escapeHtml(teamName)}"? Esta acción no se puede deshacer.`
+  );
+  if (!confirmed) return;
+
+  try {
+    await API.deleteTeam(teamId);
+    toast('Equipo eliminado');
+    await onDeleted();
+  } catch (err) {
+    toast(userFacingError(err, 'No se pudo eliminar el equipo.'), 'error');
+  }
+}
+
 // ---------------------------------------------
 // VISTA PRINCIPAL DE EQUIPOS
 // ---------------------------------------------
@@ -89,6 +105,12 @@ async function loadTeams(app) {
     grid.querySelectorAll('[data-team-edit]').forEach(el => {
       el.addEventListener('click', () => openTeamDetail(el.dataset.teamEdit, true));
     });
+    grid.querySelectorAll('[data-team-delete]').forEach(el => {
+      el.addEventListener('click', () => {
+        const team = teams.find(item => String(item.id) === el.dataset.teamDelete);
+        if (team) confirmDeleteTeam(team.id, team.name, () => loadTeams(app));
+      });
+    });
 
   } catch (err) {
     grid.innerHTML = '<div class="col-span-full text-red-800 text-center py-6" role="alert"></div>';
@@ -129,9 +151,10 @@ function renderTeamCard(t) {
           <span class="text-xs text-gray-500">${members.length} / ${t.max_size} Pokémon</span>
           <span class="text-xs text-gray-400">Nivel 50</span>
         </div>
-        <div class="flex items-center gap-2">
-          <button type="button" data-team-view="${escapeHtml(t.id)}" aria-label="Ver equipo ${escapeHtml(t.name)}" class="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Ver</button>
-          <button type="button" data-team-edit="${escapeHtml(t.id)}" aria-label="Editar equipo ${escapeHtml(t.name)}" class="flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white hover:bg-primary-dark">Editar</button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" data-team-view="${escapeHtml(t.id)}" aria-label="Ver equipo ${escapeHtml(t.name)}" class="min-w-[5rem] flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Ver</button>
+          <button type="button" data-team-edit="${escapeHtml(t.id)}" aria-label="Editar equipo ${escapeHtml(t.name)}" class="min-w-[5rem] flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white hover:bg-primary-dark">Editar</button>
+          <button type="button" data-team-delete="${escapeHtml(t.id)}" aria-label="Eliminar equipo ${escapeHtml(t.name)}" class="min-w-[5rem] flex-1 rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Eliminar</button>
         </div>
       </div>
     </div>
@@ -402,18 +425,8 @@ async function renderTeamDetail(app, teamId, editMode = false) {
       `;
     }).join('');
 
-    if (editMode) document.getElementById('delete-team').addEventListener('click', async () => {
-      const confirmed = await showConfirm(
-        'Eliminar equipo',
-        `¿Estás seguro de que quieres eliminar el equipo "${escapeHtml(team.name)}"? Esta acción no se puede deshacer.`
-      );
-      if (!confirmed) return;
-
-      try {
-        await API.deleteTeam(teamId);
-        toast('Equipo eliminado');
-        Router.go('teams');
-      } catch (err) { toast(userFacingError(err, 'No se pudo eliminar el equipo.'), 'error'); }
+    if (editMode) document.getElementById('delete-team').addEventListener('click', () => {
+      confirmDeleteTeam(teamId, team.name, () => Router.go('teams'));
     });
 
     membersEl.querySelectorAll('[data-remove-member]').forEach(button => {
